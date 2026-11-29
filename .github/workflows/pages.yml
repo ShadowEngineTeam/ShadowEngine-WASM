@@ -30,8 +30,11 @@ jobs:
         with:
           lfs: true
 
-      - name: Materialize LFS files
-        run: git lfs checkout
+      - name: Verify WASM binary
+        run: |
+          stat -c '%s bytes' ShadowEngine.wasm
+          xxd -l 8 ShadowEngine.wasm
+          test "$(xxd -p -l 4 ShadowEngine.wasm)" = "0061736d"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
