@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+	<meta charset="utf-8">
+
+	<title>Friday Night Funkin': Shadow Engine</title>
+
+	<meta id="viewport" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<meta name="mobile-web-app-capable" content="yes">
+
+	
+	<link rel="icon" type="image/png" href="./favicon.png">
+
+	<script>
+		window.addEventListener ("touchmove", function (event) { event.preventDefault (); }, { passive: false });
+	</script>
+
+	<style>
+		html,body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000000; }
+		#content { background: #000000; width: 100%; height: 100%; color: #ffffff; font: 20px sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
+		#canvas { position: absolute; top: 0; left: 0; outline: none; }
+	</style>
+
+</head>
+<body>
+
+	<div id="content">
+		<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault ()"></canvas>
+	</div>
+
+	<script type="text/javascript">
+		var Module = {};
+		Module.canvas = document.getElementById ("canvas");
+		Module.setStatus = function (msg) { console.log (msg); };
+
+		var container = document.getElementById ("content");
+
+		function unsupported (message)
+		{
+			Module.canvas.remove ();
+			container.textContent = message;
+		}
+
+		// bgfx renders with WebGPU or WebGL 2. The renderer comes from SDL_LIME_BGFX_RENDERER, or from this page:
+		// "?renderer=webgl", or Module.limeRenderer = "webgl" above, a comma separated list is tried in order.
+		// Left out, WebGPU is tried first and WebGL 2 after it.
+		var requested = (new URLSearchParams (window.location.search).get ("renderer") || "").toLowerCase ();
+		if (requested) Module.limeRenderer = requested;
+
+		var names = (Module.limeRenderer || "").split (/[,;\s]+/).filter (function (name) { return name && name !== "auto"; });
+		var wantsWebGPU = names.length === 0 || names.indexOf ("webgpu") !== -1;
+
+		function start ()
+		{
+			var script = document.createElement ("script");
+			script.src = "./ShadowEngine.js";
+			document.body.appendChild (script);
+		}
+
+		// WebGPU: bgfx takes this device instead of requesting one itself, which would need Asyncify.
+		// Without one, WebGPU does not start and bgfx moves on to the next renderer.
+		function requestDevice ()
+		{
+			if (!navigator.gpu) return Promise.reject (new Error ("This browser does not support WebGPU."));
+
+			return navigator.gpu.requestAdapter ({ powerPreference: "high-performance" }).then (function (adapter)
+			{
+				if (!adapter) throw new Error ("No WebGPU adapter");
+
+				var limits = {};
+				for (var key in adapter.limits)
+				{
+					if (typeof adapter.limits[key] === "number") limits[key] = adapter.limits[key];
+				}
+
+				return adapter.requestDevice ({ requiredFeatures: Array.from (adapter.features), requiredLimits: limits });
+			});
+		}
+
+		// Audio mixes on an AudioWorklet, which shares memory with the page, so the page has to be cross-origin isolated.
+		if (!window.isSecureContext)
+		{
+			unsupported ("This page needs to be opened over HTTPS or from localhost.");
+		}
+		else if (!window.crossOriginIsolated)
+		{
+			if (!("serviceWorker" in navigator) || navigator.serviceWorker.controller)
+			{
+				unsupported ("This page could not be cross-origin isolated.");
+			}
+			else
+			{
+				navigator.serviceWorker.addEventListener ("controllerchange", function () { window.location.reload (); });
+				navigator.serviceWorker.register ("./isolation.js").then (function (registration)
+				{
+					if (registration.active) window.location.reload ();
+				}).catch (function (error)
+				{
+					console.error (error);
+					unsupported ("This page could not be cross-origin isolated.");
+				});
+			}
+		}
+		else if (!wantsWebGPU)
+		{
+			start ();
+		}
+		else
+		{
+			requestDevice ().then (function (device)
+			{
+				Module.preinitializedWebGPUDevice = device;
+			}).catch (function (error)
+			{
+				console.warn (error);
+			}).then (start);
+		}
+	</script>
+
+</body>
+</html>

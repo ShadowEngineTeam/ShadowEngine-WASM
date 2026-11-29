@@ -1,0 +1,26 @@
+{
+  "directory": "week1",
+  "defaultZoom": 0.9,
+  "stageUI": "",
+
+  "boyfriend": [770, 120],
+  "girlfriend": [400, 130],
+  "opponent": [0, 80],
+  "hide_girlfriend": false,
+
+  "camera_boyfriend": [0, 0],
+  "camera_opponent": [0, 0],
+  "camera_girlfriend": [0, 0],
+  "camera_speed": 1,
+
+  "preload": {
+    "images": [
+      "stages/week1/stageback",
+      "stages/week1/stagefront",
+      "stages/week1/stagecurtains",
+      "stages/week1/stage_light",
+      "stages/mainStage/spotlight",
+      "stages/mainStage/smoke"
+    ]
+  }
+}

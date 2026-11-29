@@ -1,0 +1,198 @@
+import funkin.vis.dsp.SpectralAnalyzer;
+import objects.BGSprite;
+import shaders.AdjustColorShader;
+import flixel.math.FlxAngle;
+
+var analyzer:SpectralAnalyzer;
+var add:Bool = false;
+var neneAbot:FlxSprite;
+var neneAbotBack:FlxSprite;
+var neneAbotSpeaker:FlxSprite;
+var visSystem:FlxSpriteGroup;
+var neneAbotHead:FlxSprite;
+
+function onCreate()
+{
+	neneAbot = new FlxSprite();
+	neneAbot.frames = Paths.getSparrowAtlas("characters/abotPixel/aBotPixelBody");
+	neneAbot.scale.set(6, 6);
+	neneAbot.origin.x = Math.round(neneAbot.origin.x);
+	neneAbot.origin.y = Math.round(neneAbot.origin.y);
+	neneAbot.antialiasing = false;
+	neneAbot.animation.addByPrefix('danceLeft', 'danceLeft', 24, false);
+	neneAbot.animation.addByPrefix('danceRight', 'danceRight', 24, false);
+	neneAbot.animation.addByPrefix('lower', 'return', 24, false);
+
+	neneAbotSpeaker = new FlxSprite();
+	neneAbotSpeaker.frames = Paths.getSparrowAtlas("characters/abotPixel/aBotPixelSpeaker");
+	neneAbotSpeaker.scale.set(6, 6);
+	neneAbotSpeaker.origin.x = Math.round(neneAbotSpeaker.origin.x);
+	neneAbotSpeaker.origin.y = Math.round(neneAbotSpeaker.origin.y);
+	neneAbotSpeaker.antialiasing = false;
+	neneAbotSpeaker.animation.addByPrefix('idle', 'danceLeft', 24, false);
+
+	neneAbotBack = new BGSprite("characters/abotPixel/aBotPixelBack");
+	neneAbotBack.antialiasing = false;
+	neneAbotBack.scale.set(6.1, 6);
+
+	neneAbotHead = new FlxSprite();
+	neneAbotHead.frames = Paths.getSparrowAtlas("characters/abotPixel/abotHead");
+	neneAbotHead.animation.addByPrefix("left", "toleft", 24, false);
+	neneAbotHead.animation.addByPrefix("right", "toright", 24, false);
+	neneAbotHead.antialiasing = false;
+	neneAbotHead.scale.set(6, 6);
+
+	visSystem = new FlxSpriteGroup();
+	for (i in 0...7)
+	{
+		var x = [0, 42, 88, 144, 206, 242, 284][i];
+		var y = [0, -12, -18, -18, -18, -12, 0][i];
+		var newHs = new BGSprite("characters/abotPixel/aBotVizPixel", x, y, 1, 1, ["viz" + (i + 1)]);
+		newHs.antialiasing = false;
+		newHs.scale.set(6, 6);
+		newHs.updateHitbox();
+		visSystem.add(newHs);
+	}
+
+	game.startHScriptsNamed("characters/nene-knife");
+}
+
+var levels = [
+	{value: 0},
+	{value: 0},
+	{value: 0},
+	{value: 0},
+	{value: 0},
+	{value: 0},
+	{value: 0}
+];
+
+function onSongStart()
+{
+	initAudioSource();
+}
+
+var curTarget = 1;
+
+function onUpdate(elapsed)
+{
+	if (!add)
+	{
+		// easier to use than fucking instance add
+		gfGroup.insert(0, neneAbot);
+		gfGroup.insert(0, visSystem);
+		gfGroup.insert(0, neneAbotBack);
+		gfGroup.insert(0, neneAbotSpeaker);
+		gfGroup.insert(0, neneAbotHead);
+		add = true;
+	}
+
+	if (game.camFollow.x < (game.gf.getMidpoint().x - 30) && curTarget != 0)
+	{
+		curTarget = 0;
+		neneAbotHead.animation.play("left");
+	}
+	if (game.camFollow.x > (game.gf.getMidpoint().x + 30) && curTarget != 1)
+	{
+		curTarget = 1;
+		neneAbotHead.animation.play("right");
+	}
+	for (i in [neneAbot, neneAbotSpeaker, neneAbotBack, neneAbotHead])
+		i.color = game.gf.color;
+	neneAbot.setPosition(game.gf.x + 156, game.gf.y + 220);
+	neneAbotSpeaker.setPosition(neneAbot.x - 80, neneAbot.y);
+	visSystem.setPosition(neneAbot.x - 180, neneAbot.y - 50);
+	neneAbotHead.setPosition(neneAbot.x - 325, neneAbot.y + 70);
+	neneAbotBack.setPosition(neneAbot.x - 60, neneAbot.y);
+	if (analyzer == null && FlxG.sound.music != null && FlxG.sound.music._source != null)
+		initAudioSource();
+	if (analyzer != null)
+		levels = analyzer.getLevels();
+
+	// SpectralAnalyzer is volume independent now, so handle silence here
+	var silent = FlxG.sound.volume == 0 || FlxG.sound.muted;
+	for (i in 0...visSystem.length)
+	{
+		var vis = visSystem.members[i];
+		var animFrame = silent ? 0 : Math.round(levels[i].value * 5);
+		vis.visible = animFrame > 0;
+		animFrame = Math.floor(Math.max(0, Math.min(5, animFrame)));
+		vis.animation.curAnim.curFrame = Math.abs(animFrame - 5);
+	}
+}
+
+function initAudioSource()
+{
+	// flixel fork: FlxSound no longer has a SoundChannel (_channel), it keeps the lime AudioSource in _source
+	var src = FlxG.sound.music != null ? FlxG.sound.music._source : null;
+	if (src == null)
+		return;
+	if (analyzer != null)
+		analyzer.dispose();
+
+	analyzer = new SpectralAnalyzer(src, 7, 0.1, 40);
+}
+
+function onBeatHit()
+{
+	if (curBeat % Math.round(game.gfSpeed * game.gf.danceEveryNumBeats) != 0)
+		return;
+
+	neneAbotSpeaker.animation.play("idle", true);
+	if (!game.gf.skipDance)
+		neneAbot.animation.play(game.gf.danced ? "danceRight" : "danceLeft", true);
+}
+
+function applyAbotDropShadowShader()
+{
+	var abotSpeakerShader = new FlxRuntimeShader(Paths.getTextFromFile("shaders/dropshadow.frag"));
+	abotSpeakerShader.setFloatArray("dropColor", [0.321568627, 0.207843137, 0.11372549]);
+	abotSpeakerShader.setFloat("brightness", -66);
+	abotSpeakerShader.setFloat("hue", -10);
+	abotSpeakerShader.setFloat("contrast", 24);
+	abotSpeakerShader.setFloat("saturation", -23);
+	abotSpeakerShader.setFloat("AA_STAGES", 0);
+	abotSpeakerShader.setFloat("dist", 5);
+	abotSpeakerShader.setFloat("ang", 90 * FlxAngle.TO_RAD);
+	abotSpeakerShader.setFloat("thr", 1);
+	abotSpeakerShader.setFloat("thr2", 0);
+	abotSpeakerShader.setFloat("str", 1);
+	abotSpeakerShader.setBitmapData("altMask", Paths.image('stages/weeb/erect/masks/aBotPixelSpeaker_mask').bitmap);
+	abotSpeakerShader.setBool("useMask", true);
+	neneAbotSpeaker.animation.onFrameChange.add(function()
+	{
+		abotSpeakerShader.setFloatArray("uFrameBounds", [
+			neneAbotSpeaker.frame.uv.left,
+			neneAbotSpeaker.frame.uv.top,
+			neneAbotSpeaker.frame.uv.right,
+			neneAbotSpeaker.frame.uv.bottom
+		]);
+		abotSpeakerShader.setFloat("angOffset", neneAbotSpeaker.frame.angle * FlxAngle.TO_RAD);
+	});
+
+	var noRimShader = new AdjustColorShader();
+	noRimShader.hue = -10;
+	noRimShader.saturation = -23;
+	noRimShader.brightness = -66;
+	noRimShader.contrast = 24;
+
+	neneAbot.shader = noRimShader;
+	neneAbotBack.shader = noRimShader;
+	neneAbotHead.shader = noRimShader;
+	visSystem.shader = noRimShader;
+	neneAbotSpeaker.shader = abotSpeakerShader;
+}
+
+function applyAbotColorAdjustShader()
+{
+	neneAbot.shader = game.gf.shader;
+}
+
+function onDestroy()
+{
+	if (analyzer != null)
+	{
+		analyzer.dispose();
+		analyzer = null;
+	}
+}

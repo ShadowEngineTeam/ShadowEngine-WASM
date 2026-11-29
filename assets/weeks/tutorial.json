@@ -1,0 +1,18 @@
+{
+	"songs": [
+		["Tutorial", "gf", [165, 0, 77]]
+	],
+	"weekCharacters": [
+		"",
+		"bf",
+		"gf"
+	],
+	"weekBackground": "stage",
+	"storyName": "Teaching Time",
+	"weekBefore": "",
+	"weekName": "Tutorial",
+	"difficulties": ["easy", "normal", "hard", "erect", "nightmare"],
+	"startUnlocked": true,
+	"hideStoryMode": false,
+	"hideFreeplay": false
+}
