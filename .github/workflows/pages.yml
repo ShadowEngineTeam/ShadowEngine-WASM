@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository with Git LFS
+      - name: Checkout
         uses: actions/checkout@v6
         with:
           lfs: true
@@ -33,11 +33,11 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload website
+      - name: Upload Website
         uses: actions/upload-pages-artifact@v4
         with:
           path: .
 
-      - name: Deploy website
+      - name: Deploy Website
         id: deployment
         uses: actions/deploy-pages@v4
