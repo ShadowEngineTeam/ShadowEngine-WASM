@@ -38,10 +38,21 @@ var ENVIRONMENT_IS_NODE = globalThis.process?.versions?.node && globalThis.proce
 
 var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIRONMENT_IS_WORKER && !ENVIRONMENT_IS_AUDIO_WORKLET;
 
+// Three configurations we can be running in:
+// 1) We could be the application main() thread running in the main JS UI thread. (ENVIRONMENT_IS_WORKER == false and ENVIRONMENT_IS_PTHREAD == false)
+// 2) We could be the application main() running directly in a worker. (ENVIRONMENT_IS_WORKER == true, ENVIRONMENT_IS_PTHREAD == false)
+// 3) We could be an application pthread running in a worker. (ENVIRONMENT_IS_WORKER == true and ENVIRONMENT_IS_PTHREAD == true)
+// The way we signal to a worker that it is hosting a pthread is to construct
+// it with a specific name.
+var ENVIRONMENT_IS_PTHREAD = ENVIRONMENT_IS_WORKER && globalThis.name == "em-pthread";
+
 if (ENVIRONMENT_IS_NODE) {
   var worker_threads = require("node:worker_threads");
   globalThis.Worker = worker_threads.Worker;
   ENVIRONMENT_IS_WORKER = !worker_threads.isMainThread;
+  // Under node we set `workerData` to `em-pthread` to signal that the worker
+  // is hosting a pthread.
+  ENVIRONMENT_IS_PTHREAD = ENVIRONMENT_IS_WORKER && worker_threads.workerData == "em-pthread";
   ENVIRONMENT_IS_WASM_WORKER = ENVIRONMENT_IS_WORKER && worker_threads.workerData == "em-ww";
 }
 
@@ -117,7 +128,9 @@ if (ENVIRONMENT_IS_WEB || ENVIRONMENT_IS_WORKER) {
   try {
     scriptDirectory = new URL(".", _scriptName).href;
   } catch {}
-  {
+  // Differentiate the Web Worker from the Node Worker case, as reading must
+  // be done differently.
+  if (!ENVIRONMENT_IS_NODE) {
     // include: web_or_worker_shell_read.js
     if (ENVIRONMENT_IS_WORKER) {
       readBinary = url => {
@@ -242,7 +255,7 @@ function growMemViews() {
   }
 }
 
-if (ENVIRONMENT_IS_NODE && (ENVIRONMENT_IS_WASM_WORKER)) {
+if (ENVIRONMENT_IS_NODE && (ENVIRONMENT_IS_PTHREAD || ENVIRONMENT_IS_WASM_WORKER)) {
   // Create as web-worker-like an environment as we can.
   globalThis.self = globalThis;
   var parentPort = worker_threads.parentPort;
@@ -583,7 +596,7 @@ function updateMemoryViews() {
 // include: runtime_init_memory.js
 // Create the wasm memory. (Note: this only applies if IMPORTED_MEMORY is defined)
 function initMemory() {
-  if ((ENVIRONMENT_IS_WASM_WORKER)) {
+  if ((ENVIRONMENT_IS_PTHREAD || ENVIRONMENT_IS_WASM_WORKER)) {
     return;
   }
   {
@@ -619,6 +632,7 @@ function preRun() {
 function initRuntime() {
   runtimeInitialized = true;
   if (ENVIRONMENT_IS_WASM_WORKER) return _wasmWorkerInitializeRuntime();
+  if (ENVIRONMENT_IS_PTHREAD) return;
   // Begin ATINITS hooks
   if (!Module["noFSInit"] && !FS.initialized) FS.init();
   TTY.init();
@@ -748,6 +762,7 @@ async function createWasm() {
   function receiveInstance(instance, module) {
     wasmExports = instance.exports;
     wasmExports = applySignatureConversions(wasmExports);
+    registerTLSInit(wasmExports["_emscripten_tls_init"]);
     assignWasmExports(wasmExports);
     // We now have the Wasm module loaded up, keep a reference to the compiled module so we can post it to the workers.
     wasmModule = module;
@@ -772,7 +787,7 @@ async function createWasm() {
       instantiateWasm(info, (inst, mod) => resolve(receiveInstance(inst, mod)));
     });
   }
-  if ((ENVIRONMENT_IS_WASM_WORKER)) {
+  if ((ENVIRONMENT_IS_PTHREAD || ENVIRONMENT_IS_WASM_WORKER)) {
     // Instantiate from the module that was received via postMessage from
     // the main thread. We can just use sync instantiation in the worker.
     var instance = new WebAssembly.Instance(wasmModule, getWasmImports());
@@ -786,6 +801,16 @@ async function createWasm() {
 
 // end include: preamble.js
 // Begin JS library code
+const CMD_CALL_HANDLER = 9;
+
+const CMD_CHECK_MAILBOX = 4;
+
+const CMD_LOAD = 1;
+
+const CMD_LOADED = 3;
+
+const CMD_RUN = 2;
+
 const CMD_UNCAUGHT_EXN = 8;
 
 class ExitStatus {
@@ -798,12 +823,45 @@ class ExitStatus {
 
 /** @type {!Int8Array} */ var HEAP8;
 
-const STACK_ALIGN = 16;
+const CMD_CLEANUP_THREAD = 6;
 
-var _wasmWorkerDelayedMessageQueue = [];
+const CMD_SPAWN_THREAD = 5;
 
-var _wasmWorkerAppendToQueue = e => {
-  _wasmWorkerDelayedMessageQueue.push(e);
+/** @type {!Int32Array} */ var HEAP32;
+
+var callRuntimeCallbacks = callbacks => {
+  while (callbacks.length > 0) {
+    // Pass the module as the first argument.
+    callbacks.shift()(Module);
+  }
+};
+
+var onPreRuns = [];
+
+var addOnPreRun = cb => onPreRuns.push(cb);
+
+var dependenciesPromise = null;
+
+var dependenciesPromiseResolve = null;
+
+var resolveRunDependencies = async () => dependenciesPromise;
+
+var runDependencies = 0;
+
+var removeRunDependency = id => {
+  runDependencies--;
+  Module["monitorRunDependencies"]?.(runDependencies);
+  if (!runDependencies) {
+    dependenciesPromiseResolve();
+  }
+};
+
+var addRunDependency = id => {
+  if (!runDependencies) {
+    dependenciesPromise = new Promise(resolve => dependenciesPromiseResolve = resolve);
+  }
+  runDependencies++;
+  Module["monitorRunDependencies"]?.(runDependencies);
 };
 
 var handleException = e => {
@@ -822,23 +880,86 @@ var runtimeKeepaliveCounter = 0;
 
 var keepRuntimeAlive = () => noExitRuntime || runtimeKeepaliveCounter > 0;
 
-var _proc_exit = code => {
+/** not-@type {!BigInt64Array} */ var HEAP64;
+
+/** @type {!Float64Array} */ var HEAPF64;
+
+var stackAlloc = sz => __emscripten_stack_alloc(sz);
+
+var serializeProxiedArgs = callArgs => {
+  var bufSize = 8 * callArgs.length * 2;
+  var args = stackAlloc(bufSize);
+  var b = ((args) >>> 3);
+  for (var arg of callArgs) {
+    if (typeof arg === "bigint") {
+      // The prefix is non-zero to indicate a bigint.
+      (growMemViews(), HEAP64)[b++ >>> 0] = 1n;
+      (growMemViews(), HEAP64)[b++ >>> 0] = arg;
+    } else {
+      // The prefix is zero to indicate a JS Number.
+      (growMemViews(), HEAP64)[b++ >>> 0] = 0n;
+      (growMemViews(), HEAPF64)[b++ >>> 0] = arg;
+    }
+  }
+  return [ args, bufSize ];
+};
+
+var stackRestore = val => __emscripten_stack_restore(val);
+
+var stackSave = () => _emscripten_stack_get_current();
+
+var withStackSave = f => {
+  var stack = stackSave();
+  var ret = f();
+  stackRestore(stack);
+  return ret;
+};
+
+/** @type{function(number, (number|boolean), ...number)} */ var proxyToMainThread = (funcIndex, emAsmAddr, proxyMode, ...callArgs) => withStackSave(() => {
+  var [bufPtr, bufSize] = serializeProxiedArgs(callArgs);
+  return __emscripten_run_js_on_main_thread(funcIndex, emAsmAddr, bufSize, bufPtr, proxyMode);
+});
+
+function exitOnMainThread(returnCode) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(0, 0, 0, returnCode);
+  _exit(returnCode);
+}
+
+function _proc_exit(code) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(1, 0, 1, code);
   EXITSTATUS = code;
   if (!keepRuntimeAlive()) {
+    PThread.terminateAllThreads();
     Module["onExit"]?.(code);
     ABORT = true;
   }
   quit_(code, new ExitStatus(code));
-};
+}
 
 /** @param {boolean|number=} implicit */ var exitJS = (status, implicit) => {
   EXITSTATUS = status;
+  if (ENVIRONMENT_IS_PTHREAD) {
+    // implicit exit can never happen on a pthread
+    // When running in a pthread we propagate the exit back to the main thread
+    // where it can decide if the whole process should be shut down or not.
+    // The pthread may have decided not to exit its own runtime, for example
+    // because it runs a main loop, but that doesn't affect the main thread.
+    exitOnMainThread(status);
+    throw "unwind";
+  }
   _proc_exit(status);
 };
 
 var maybeExit = () => {
   if (!keepRuntimeAlive()) {
     try {
+      if (ENVIRONMENT_IS_PTHREAD) {
+        // exit the current thread, but only if there is one active.
+        // TODO(https://github.com/emscripten-core/emscripten/issues/25076):
+        // Unify this check with the runtimeExited check above
+        if (_pthread_self()) __emscripten_thread_exit(EXITSTATUS);
+        return;
+      }
       _exit(EXITSTATUS);
     } catch (e) {
       handleException(e);
@@ -859,6 +980,291 @@ var callUserCallback = (func, ...args) => {
   }
 };
 
+var waitAsyncPolyfilled = !Atomics.waitAsync;
+
+function __emscripten_thread_mailbox_await(pthread_ptr) {
+  pthread_ptr >>>= 0;
+  if (!waitAsyncPolyfilled) {
+    // Wait on the pthread's initial self-pointer field because it is easy and
+    // safe to access from sending threads that need to notify the waiting
+    // thread.
+    // Note: Under wasm64 only the low 32-bit of the pthread_ptr are
+    // read/compared here, but we don't actually care about the exact values
+    // here as long as they match.
+    var wait = Atomics.waitAsync((growMemViews(), HEAP32), ((pthread_ptr) >>> 2), pthread_ptr);
+    wait.value.then(checkMailbox);
+    var waitingAsync = pthread_ptr + 112;
+    Atomics.store((growMemViews(), HEAP32), ((waitingAsync) >>> 2), 1);
+  }
+}
+
+var checkMailbox = () => {
+  // checkMailbox can be called after the pthread has shut down. See
+  // Pthread.terminateRuntime().
+  // In this case we return silently without re-registering using waitAsync.
+  // Perhaps there is a more universal way we can detect runtime has exited.
+  // TODO(https://github.com/emscripten-core/emscripten/issues/25076)
+  var pthread_ptr = _pthread_self();
+  if (!pthread_ptr) return;
+  callUserCallback(() => {
+    // If we are using Atomics.waitAsync as our notification mechanism, wait
+    // for a notification before processing the mailbox to avoid missing any
+    // work that could otherwise arrive after we've finished processing the
+    // mailbox and before we're ready for the next notification.
+    __emscripten_thread_mailbox_await(pthread_ptr);
+    __emscripten_check_mailbox();
+  });
+};
+
+var cleanupThread = pthread_ptr => {
+  var worker = PThread.pthreads[pthread_ptr];
+  PThread.returnWorkerToPool(worker);
+};
+
+const EAGAIN = 6;
+
+var spawnThread = threadParams => {
+  var worker = PThread.getNewWorker();
+  if (!worker) {
+    // No available workers in the PThread pool.
+    return EAGAIN;
+  }
+  // Add to pthreads map
+  PThread.pthreads[threadParams.pthread_ptr] = worker;
+  worker.pthread_ptr = threadParams.pthread_ptr;
+  var msg = {
+    cmd: CMD_RUN,
+    start_routine: threadParams.startRoutine,
+    arg: threadParams.arg,
+    pthread_ptr: threadParams.pthread_ptr
+  };
+  // Ask the worker to start executing its pthread entry point function.
+  worker.postMessage(msg, threadParams.transferList);
+  return 0;
+};
+
+var terminateWorker = worker => {
+  worker.terminate();
+  // terminate() can be asynchronous, so in theory the worker can continue
+  // to run for some amount of time after termination.  However from our POV
+  // the worker is now dead and we don't want to hear from it again, so we stub
+  // out its message handler here.  This avoids having to check in each of
+  // the onmessage handlers if the message was coming from a valid worker.
+  worker.onmessage = e => {};
+};
+
+var wasmMemory;
+
+var PThread = {
+  unusedWorkers: [],
+  tlsInitFunctions: [],
+  pthreads: {},
+  init() {
+    if ((!(ENVIRONMENT_IS_PTHREAD || ENVIRONMENT_IS_WASM_WORKER))) {
+      PThread.initMainThread();
+    }
+  },
+  initMainThread() {
+    var pthreadPoolSize = 8;
+    // Start loading up the Worker pool, if requested.
+    while (pthreadPoolSize--) {
+      PThread.allocateUnusedWorker();
+    }
+    // MINIMAL_RUNTIME takes care of calling loadWasmModuleToAllWorkers
+    // in postamble_minimal.js
+    addOnPreRun(async () => {
+      var pthreadPoolReady = PThread.loadWasmModuleToAllWorkers();
+      addRunDependency("loading-workers");
+      await pthreadPoolReady;
+      removeRunDependency("loading-workers");
+    });
+  },
+  terminateAllThreads: () => {
+    // Attempt to kill all workers.  Sadly (at least on the web) there is no
+    // way to terminate a worker synchronously, or to be notified when a
+    // worker is actually terminated.  This means there is some risk that
+    // pthreads will continue to be executing after `worker.terminate` has
+    // returned.  For this reason, we don't call `returnWorkerToPool` here or
+    // free the underlying pthread data structures.
+    for (var worker of Object.values(PThread.pthreads)) {
+      terminateWorker(worker);
+    }
+    for (var worker of PThread.unusedWorkers) {
+      terminateWorker(worker);
+    }
+    PThread.unusedWorkers = [];
+    PThread.pthreads = {};
+  },
+  clearMailboxAwait: pthread_ptr => {
+    if (!waitAsyncPolyfilled) {
+      Atomics.notify((growMemViews(), HEAP32), ((pthread_ptr) >>> 2));
+    }
+  },
+  terminateRuntime: () => {
+    PThread.terminateAllThreads();
+    var pthread_ptr = _pthread_self();
+    ___set_thread_state(0, 0, 0, 1);
+    PThread.clearMailboxAwait(pthread_ptr);
+  },
+  returnWorkerToPool: worker => {
+    // We don't want to run main thread queued calls here, since we are doing
+    // some operations that leave the worker queue in an invalid state until
+    // we are completely done (it would be bad if free() ends up calling a
+    // queued pthread_create which looks at the global data structures we are
+    // modifying). To achieve that, defer the free() until the very end, when
+    // we are all done.
+    var pthread_ptr = worker.pthread_ptr;
+    delete PThread.pthreads[pthread_ptr];
+    // Note: worker is intentionally not terminated so the pool can
+    // dynamically grow.
+    PThread.unusedWorkers.push(worker);
+    // Not a running Worker anymore
+    // Detach the worker from the pthread object, and return it to the
+    // worker pool as an unused worker.
+    worker.pthread_ptr = 0;
+    // Clear any pending waitAsync waiter armed on this thread's struct
+    // BEFORE freeing the memory so that memory recycled by malloc in another
+    // thread will not have a window where a stale async waiter is still active.
+    PThread.clearMailboxAwait(pthread_ptr);
+    // Finally, free the underlying (and now-unused) pthread structure in
+    // linear memory.
+    __emscripten_thread_free_data(pthread_ptr);
+  },
+  threadInitTLS() {
+    // Call thread init functions (these are the _emscripten_tls_init for each
+    // module loaded.
+    PThread.tlsInitFunctions.forEach(f => f());
+  },
+  loadWasmModuleToWorker: worker => new Promise(onFinishedLoading => {
+    worker.onmessage = e => {
+      var d = e.data;
+      var cmd = d.cmd;
+      // If this message is intended to a recipient that is not the main
+      // thread, forward it to the target thread. This is currently only
+      // used by `CMD_CHECK_MAILBOX`.
+      if (d.targetThread && d.targetThread != _pthread_self()) {
+        var targetWorker = PThread.pthreads[d.targetThread];
+        targetWorker?.postMessage(d);
+        return;
+      }
+      if (d === "setimmediate" || d === "_si") {
+        // Worker wants to postMessage() to itself to implement setImmediate()
+        // emulation.
+        worker.postMessage(d);
+        return;
+      }
+      switch (cmd) {
+       case CMD_CHECK_MAILBOX:
+        checkMailbox();
+        break;
+
+       case CMD_SPAWN_THREAD:
+        spawnThread(d);
+        break;
+
+       case CMD_CLEANUP_THREAD:
+        // cleanupThread needs to be run via callUserCallback since it calls
+        // back into user code to free thread data. Without this it's possible
+        // the unwind or ExitStatus exception could escape here.
+        callUserCallback(() => cleanupThread(d.thread));
+        break;
+
+       case CMD_LOADED:
+        if (ENVIRONMENT_IS_NODE && !worker.strongref) {
+          // Once worker is loaded & idle, mark it as weakly referenced,
+          // so that mere existence of a Worker in the pool does not prevent
+          // Node.js from exiting the app.
+          worker.unref();
+        }
+        onFinishedLoading(worker);
+        break;
+
+       case CMD_UNCAUGHT_EXN:
+        // Message handler for Node.js specific out-of-order behavior:
+        // https://github.com/nodejs/node/issues/59617
+        // A pthread sent an uncaught exception event. Re-raise it on the main thread.
+        worker.onerror(d.error);
+        break;
+
+       case CMD_CALL_HANDLER:
+        Module[d.handler](...d.args);
+        break;
+
+       default:
+        // The received message looks like something that should be handled by this message
+        // handler, (since there is a e.data.cmd field present), but is not one of the
+        // recognized commands:
+        if (cmd) err(`worker sent an unknown command ${cmd}`);
+      }
+    };
+    worker.onerror = e => {
+      var message = "worker sent an error!";
+      err(`${message} ${e.filename}:${e.lineno}: ${e.message}`);
+      throw e;
+    };
+    if (ENVIRONMENT_IS_NODE) {
+      worker.on("message", data => worker.onmessage({
+        data
+      }));
+      worker.on("error", e => worker.onerror(e));
+    }
+    // When running on a pthread, none of the incoming parameters on the module
+    // object are present. Proxy known handlers back to the main thread if specified.
+    var handlers = [];
+    var knownHandlers = [ "onExit", "onAbort", "print", "printErr" ];
+    for (var handler of knownHandlers) {
+      if (Module.propertyIsEnumerable(handler)) {
+        handlers.push(handler);
+      }
+    }
+    // Ask the new worker to load up the Emscripten-compiled page. This is a heavy operation.
+    worker.postMessage({
+      cmd: CMD_LOAD,
+      handlers,
+      wasmMemory,
+      wasmModule
+    });
+  }),
+  async loadWasmModuleToAllWorkers() {
+    // Instantiation is synchronous in pthreads.
+    if (ENVIRONMENT_IS_PTHREAD || ENVIRONMENT_IS_WASM_WORKER) {
+      return;
+    }
+    let pthreadPoolReady = Promise.all(PThread.unusedWorkers.map(PThread.loadWasmModuleToWorker));
+    return pthreadPoolReady;
+  },
+  allocateUnusedWorker() {
+    var worker;
+    var pthreadMainJs = _scriptName;
+    worker = new Worker(pthreadMainJs, {
+      // This is the way that we signal to the node worker that it is hosting
+      // a pthread.
+      "workerData": "em-pthread",
+      // This is the way that we signal to the Web Worker that it is hosting
+      // a pthread.
+      "name": "em-pthread"
+    });
+    PThread.unusedWorkers.push(worker);
+    return worker;
+  },
+  getNewWorker() {
+    if (PThread.unusedWorkers.length == 0) {
+      // PTHREAD_POOL_SIZE_STRICT should show a warning and, if set to level `2`, return from the function.
+      var newWorker = PThread.allocateUnusedWorker();
+      PThread.loadWasmModuleToWorker(newWorker);
+    }
+    return PThread.unusedWorkers.pop();
+  }
+};
+
+const STACK_ALIGN = 16;
+
+var _wasmWorkerDelayedMessageQueue = [];
+
+var _wasmWorkerAppendToQueue = e => {
+  _wasmWorkerDelayedMessageQueue.push(e);
+};
+
 var wasmTableMirror = [];
 
 var getWasmTableEntry = funcPtr => {
@@ -877,11 +1283,16 @@ var _wasmWorkerRunPostMessage = e => {
   wasmCall && callUserCallback(() => getWasmTableEntry(wasmCall)(...data["x"]));
 };
 
+var alignMemory = (size, alignment) => Math.ceil(size / alignment) * alignment;
+
 var _wasmWorkerInitializeRuntime = () => {
   // Wasm workers basically never exit their runtime
   noExitRuntime = 1;
   // Run the C side Worker initialization for stack and TLS.
   __emscripten_wasm_worker_initialize(wwParams.wwID, wwParams.stackLowestAddress, wwParams.stackSize);
+  // Record the pthread configuration, and whether this Wasm Worker supports synchronous blocking in emscripten_futex_wait().
+  // (regular Wasm Workers do, AudioWorklets don't)
+  ___set_thread_state(wwParams.pthreadPtr ?? 0, /*is_main_thread=*/ 0, /*is_runtime_thread=*/ 0, /*supports_wait=*/ !ENVIRONMENT_IS_AUDIO_WORKLET);
   // Embind must initialize itself on all threads, as it generates support JS.
   __embind_initialize_bindings();
   // Audio Worklets do not have postMessage()ing capabilities.
@@ -899,24 +1310,61 @@ var _wasmWorkerInitializeRuntime = () => {
   }
 };
 
-var callRuntimeCallbacks = callbacks => {
-  while (callbacks.length > 0) {
-    // Pass the module as the first argument.
-    callbacks.shift()(Module);
-  }
-};
-
 var onPostRuns = [];
 
 var addOnPostRun = cb => onPostRuns.push(cb);
 
-var onPreRuns = [];
+/** @type {!Uint32Array} */ var HEAPU32;
 
-var addOnPreRun = cb => onPreRuns.push(cb);
+function establishStackSpace(pthread_ptr) {
+  var stackHigh = (growMemViews(), HEAPU32)[(((pthread_ptr) + (48)) >>> 2) >>> 0];
+  var stackSize = (growMemViews(), HEAPU32)[(((pthread_ptr) + (52)) >>> 2) >>> 0];
+  var stackLow = stackHigh - stackSize;
+  // Set stack limits used by `emscripten/stack.h` function.  These limits are
+  // cached in wasm-side globals to make checks as fast as possible.
+  _emscripten_stack_set_limits(stackHigh, stackLow);
+  // Call inside wasm module to set up the stack frame for this pthread in wasm module scope
+  stackRestore(stackHigh);
+}
+
+var invokeEntryPoint = (ptr, arg) => {
+  // An old thread on this worker may have been canceled without returning the
+  // `runtimeKeepaliveCounter` to zero. Reset it now so the new thread won't
+  // be affected.
+  runtimeKeepaliveCounter = 0;
+  // Same for noExitRuntime.  The default for pthreads should always be false
+  // otherwise pthreads would never complete and attempts to pthread_join to
+  // them would block forever.
+  // pthreads can still choose to set `noExitRuntime` explicitly, or
+  // call emscripten_unwind_to_js_event_loop to extend their lifetime beyond
+  // their main function.  See comment in src/runtime_pthread.js for more.
+  noExitRuntime = 0;
+  // pthread entry points are always of signature 'void *ThreadMain(void *arg)'
+  // Native codebases sometimes spawn threads with other thread entry point
+  // signatures, such as void ThreadMain(void *arg), void *ThreadMain(), or
+  // void ThreadMain().  That is not acceptable per C/C++ specification, but
+  // x86 compiler ABI extensions enable that to work. If you find the
+  // following line to crash, either change the signature to "proper" void
+  // *ThreadMain(void *arg) form, or try linking with the Emscripten linker
+  // flag -sEMULATE_FUNCTION_POINTER_CASTS to add in emulation for this x86
+  // ABI extension.
+  var result = getWasmTableEntry(ptr)(arg);
+  function finish(result) {
+    // In MINIMAL_RUNTIME the noExitRuntime concept does not apply to
+    // pthreads. To exit a pthread with live runtime, use the function
+    // emscripten_unwind_to_js_event_loop() in the pthread body.
+    if (keepRuntimeAlive()) {
+      EXITSTATUS = result;
+      return;
+    }
+    __emscripten_thread_exit(result);
+  }
+  finish(result);
+};
 
 var noExitRuntime = true;
 
-var wasmMemory;
+var registerTLSInit = tlsInitFunc => PThread.tlsInitFunctions.push(tlsInitFunc);
 
 /** @type {!Uint8Array} */ var HEAPU8;
 
@@ -1005,7 +1453,7 @@ var UTF8ToString_cache = {};
   ptr >>>= 0;
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 8222976;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 8243760;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -1031,15 +1479,57 @@ function ___call_sighandler(fp, sig) {
   return getWasmTableEntry(fp)(sig);
 }
 
-var ___do_set_thread_state = () => {
-  ___set_thread_state(/*thread_ptr=*/ 0, /*is_main_thread=*/ !ENVIRONMENT_IS_WORKER && !ENVIRONMENT_IS_AUDIO_WORKLET, /*is_runtime_thread=*/ !ENVIRONMENT_IS_WASM_WORKER, /*supports_wait=*/ ENVIRONMENT_IS_WORKER && !ENVIRONMENT_IS_AUDIO_WORKLET);
-};
+function pthreadCreateProxied(pthread_ptr, attr, startRoutine, arg) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(2, 0, 1, pthread_ptr, attr, startRoutine, arg);
+  return ___pthread_create_js(pthread_ptr, attr, startRoutine, arg);
+}
+
+var _emscripten_has_threading_support = () => !!globalThis.SharedArrayBuffer;
+
+function ___pthread_create_js(pthread_ptr, attr, startRoutine, arg) {
+  pthread_ptr >>>= 0;
+  attr >>>= 0;
+  startRoutine >>>= 0;
+  arg >>>= 0;
+  if (!_emscripten_has_threading_support()) {
+    return EAGAIN;
+  }
+  // List of JS objects that will transfer ownership to the Worker hosting the thread
+  var transferList = [];
+  var error = 0;
+  // Synchronously proxy the thread creation to main thread if possible. If we
+  // need to transfer ownership of objects, then proxy asynchronously via
+  // postMessage.
+  if (ENVIRONMENT_IS_PTHREAD && (!transferList.length || error)) {
+    return pthreadCreateProxied(pthread_ptr, attr, startRoutine, arg);
+  }
+  // If on the main thread, and accessing Canvas/OffscreenCanvas failed, abort
+  // with the detected error.
+  if (error) return error;
+  var threadParams = {
+    startRoutine,
+    pthread_ptr,
+    arg,
+    transferList
+  };
+  if (ENVIRONMENT_IS_PTHREAD) {
+    // The prepopulated pool of web workers that can host pthreads is stored
+    // in the main JS thread. Therefore if a pthread is attempting to spawn a
+    // new thread, the thread creation must be deferred to the main JS thread.
+    threadParams.cmd = CMD_SPAWN_THREAD;
+    postMessage(threadParams, transferList);
+    // When we defer thread creation this way, we have no way to detect thread
+    // creation synchronously today, so we have to assume success and return 0.
+    return 0;
+  }
+  // We are the main thread, so we have the pthread warmup pool in this
+  // thread and can fire off JS thread creation directly ourselves.
+  return spawnThread(threadParams);
+}
 
 const EBADF = 8;
 
 const EACCES = 2;
-
-const EAGAIN = 6;
 
 const EBUSY = 10;
 
@@ -1207,30 +1697,6 @@ var PATH_FS = {
     outputParts = outputParts.concat(toParts.slice(samePartsLength));
     return outputParts.join("/");
   }
-};
-
-var dependenciesPromise = null;
-
-var dependenciesPromiseResolve = null;
-
-var resolveRunDependencies = async () => dependenciesPromise;
-
-var runDependencies = 0;
-
-var removeRunDependency = id => {
-  runDependencies--;
-  Module["monitorRunDependencies"]?.(runDependencies);
-  if (!runDependencies) {
-    dependenciesPromiseResolve();
-  }
-};
-
-var addRunDependency = id => {
-  if (!runDependencies) {
-    dependenciesPromise = new Promise(resolve => dependenciesPromiseResolve = resolve);
-  }
-  runDependencies++;
-  Module["monitorRunDependencies"]?.(runDependencies);
 };
 
 var asyncLoad = async url => {
@@ -1402,8 +1868,6 @@ const S_IFDIR = 16384;
 const S_IFLNK = 40960;
 
 const S_IRWXUGO = 511;
-
-var alignMemory = (size, alignment) => Math.ceil(size / alignment) * alignment;
 
 var zeroMemory = (ptr, size) => (growMemViews(), HEAPU8).fill(0, ptr, ptr + size);
 
@@ -4163,8 +4627,6 @@ const FIONBIO = 21537;
 
 const FIONREAD = 21531;
 
-/** @type {!Int32Array} */ var HEAP32;
-
 const IPPROTO_TCP = 6;
 
 const O_NONBLOCK = 2048;
@@ -4751,6 +5213,12 @@ var SOCKFS = {
         buffer = buffer.buffer;
       }
       var data = buffer.slice(offset, offset + length);
+      // WebSockets .send() does not allow passing a SharedArrayBuffer, so
+      // clone the SharedArrayBuffer as regular ArrayBuffer before
+      // sending.
+      if (data instanceof SharedArrayBuffer) {
+        data = new Uint8Array(new Uint8Array(data)).buffer;
+      }
       // if we don't have a cached connectionless UDP datagram connection, or
       // the TCP socket is still connecting, queue the message to be sent upon
       // connect, and lie, saying the data was sent now.
@@ -4970,6 +5438,7 @@ var DNS = {
 };
 
 function ___syscall_accept4(fd, addr, len, flags, u1, u2) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(3, 0, 1, fd, addr, len, flags, u1, u2);
   addr >>>= 0;
   len >>>= 0;
   try {
@@ -5124,6 +5593,7 @@ var getSocketAddress = (addrp, addrlen) => {
 };
 
 function ___syscall_bind(fd, addr, len, u1, u2, u3) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(4, 0, 1, fd, addr, len, u1, u2, u3);
   addr >>>= 0;
   try {
     var sock = getSocketFromFD(fd);
@@ -5137,10 +5607,6 @@ function ___syscall_bind(fd, addr, len, u1, u2, u3) {
 }
 
 const AT_FDCWD = -100;
-
-/** not-@type {!BigInt64Array} */ var HEAP64;
-
-/** @type {!Uint32Array} */ var HEAPU32;
 
 var SYSCALLS = {
   currentUmask: 18,
@@ -5222,6 +5688,7 @@ var SYSCALLS = {
 };
 
 function ___syscall_chdir(path) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(5, 0, 1, path);
   path >>>= 0;
   try {
     path = SYSCALLS.getStr(path);
@@ -5234,6 +5701,7 @@ function ___syscall_chdir(path) {
 }
 
 function ___syscall_connect(fd, addr, len, u1, u2, u3) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(6, 0, 1, fd, addr, len, u1, u2, u3);
   addr >>>= 0;
   try {
     var sock = getSocketFromFD(fd);
@@ -5249,6 +5717,7 @@ function ___syscall_connect(fd, addr, len, u1, u2, u3) {
 const O_CLOEXEC = 524288;
 
 function ___syscall_dup3(fd, newfd, flags) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(7, 0, 1, fd, newfd, flags);
   try {
     if (fd === newfd) return -EINVAL;
     if (flags & ~O_CLOEXEC) return -EINVAL;
@@ -5300,6 +5769,7 @@ var syscallGetVarargI = () => {
 };
 
 function ___syscall_fcntl64(fd, cmd, varargs) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(8, 0, 1, fd, cmd, varargs);
   varargs >>>= 0;
   SYSCALLS.varargs = varargs;
   try {
@@ -5360,6 +5830,7 @@ function ___syscall_fcntl64(fd, cmd, varargs) {
 }
 
 function ___syscall_fstat64(fd, buf) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(9, 0, 1, fd, buf);
   buf >>>= 0;
   try {
     return SYSCALLS.writeStat(buf, FS.fstat(fd));
@@ -5375,6 +5846,7 @@ var stringToUTF8 = (str, outPtr, maxBytesToWrite) => stringToUTF8Array(str, (gro
 HEAPU8), outPtr, maxBytesToWrite);
 
 function ___syscall_getcwd(buf, size) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(10, 0, 1, buf, size);
   buf >>>= 0;
   size >>>= 0;
   try {
@@ -5399,6 +5871,7 @@ const DT_LNK = 10;
 const DT_REG = 8;
 
 function ___syscall_getdents64(fd, dirp, count) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(11, 0, 1, fd, dirp, count);
   dirp >>>= 0;
   count >>>= 0;
   try {
@@ -5456,6 +5929,7 @@ function ___syscall_getdents64(fd, dirp, count) {
 }
 
 function ___syscall_getpeername(fd, addr, len, u1, u2, u3) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(12, 0, 1, fd, addr, len, u1, u2, u3);
   addr >>>= 0;
   len >>>= 0;
   try {
@@ -5472,6 +5946,7 @@ function ___syscall_getpeername(fd, addr, len, u1, u2, u3) {
 }
 
 function ___syscall_getsockname(fd, addr, len, u1, u2, u3) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(13, 0, 1, fd, addr, len, u1, u2, u3);
   addr >>>= 0;
   len >>>= 0;
   try {
@@ -5493,6 +5968,7 @@ const SOL_SOCKET = 1;
 const SO_ERROR = 4;
 
 function ___syscall_getsockopt(fd, level, optname, optval, optlen, unused) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(14, 0, 1, fd, level, optname, optval, optlen, unused);
   optval >>>= 0;
   optlen >>>= 0;
   try {
@@ -5544,6 +6020,7 @@ const TIOCSPGRP = 21520;
 const TIOCSWINSZ = 21524;
 
 function ___syscall_ioctl(fd, op, varargs) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(15, 0, 1, fd, op, varargs);
   varargs >>>= 0;
   SYSCALLS.varargs = varargs;
   try {
@@ -5667,6 +6144,7 @@ function ___syscall_ioctl(fd, op, varargs) {
 }
 
 function ___syscall_listen(fd, backlog, u1, u2, u3, u4) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(16, 0, 1, fd, backlog, u1, u2, u3, u4);
   try {
     var sock = getSocketFromFD(fd);
     sock.sock_ops.listen(sock, backlog);
@@ -5678,6 +6156,7 @@ function ___syscall_listen(fd, backlog, u1, u2, u3, u4) {
 }
 
 function ___syscall_lstat64(path, buf) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(17, 0, 1, path, buf);
   path >>>= 0;
   buf >>>= 0;
   try {
@@ -5690,6 +6169,7 @@ function ___syscall_lstat64(path, buf) {
 }
 
 function ___syscall_mkdirat(dirfd, path, mode) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(18, 0, 1, dirfd, path, mode);
   path >>>= 0;
   try {
     path = SYSCALLS.getStr(path);
@@ -5710,6 +6190,7 @@ const AT_NO_AUTOMOUNT = 2048;
 const AT_SYMLINK_NOFOLLOW = 256;
 
 function ___syscall_newfstatat(dirfd, path, buf, flags) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(19, 0, 1, dirfd, path, buf, flags);
   path >>>= 0;
   buf >>>= 0;
   try {
@@ -5726,6 +6207,7 @@ function ___syscall_newfstatat(dirfd, path, buf, flags) {
 }
 
 function ___syscall_openat(dirfd, path, flags, varargs) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(20, 0, 1, dirfd, path, flags, varargs);
   path >>>= 0;
   varargs >>>= 0;
   SYSCALLS.varargs = varargs;
@@ -6034,6 +6516,7 @@ var PIPEFS = {
 };
 
 function ___syscall_pipe2(fdPtr, flags) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(21, 0, 1, fdPtr, flags);
   fdPtr >>>= 0;
   try {
     if (fdPtr == 0) {
@@ -6066,6 +6549,44 @@ var pollOne = (fd, events) => {
   return flags & (events | POLLERR | POLLHUP | POLLNVAL);
 };
 
+var doPollAsync = (fds, nfds, timeout) => new Promise(resolve => {
+  var regs = [];
+  var timer;
+  var done = false;
+  function derive() {
+    var count = 0;
+    for (var i = 0, pollfd = fds; i < nfds; i++, pollfd += 8) {
+      var revents = pollOne((growMemViews(), HEAP32)[((pollfd) >>> 2) >>> 0], (growMemViews(), 
+      HEAP16)[(((pollfd) + (4)) >>> 1) >>> 0]);
+      if (revents) count++;
+      (growMemViews(), HEAP16)[(((pollfd) + (6)) >>> 1) >>> 0] = revents;
+    }
+    return count;
+  }
+  function finish(count) {
+    if (done) return;
+    done = true;
+    for (var r of regs) r.listeners.delete(r.entry);
+    if (timer) clearTimeout(timer);
+    resolve(count);
+  }
+  var count = derive();
+  if (count || !timeout) {
+    finish(count);
+  } else {
+    function recheck() {
+      if (done) return;
+      var c = derive();
+      if (c) finish(c);
+    }
+    for (var i = 0, pollfd = fds; i < nfds; i++, pollfd += 8) {
+      var stream = FS.getStream((growMemViews(), HEAP32)[((pollfd) >>> 2) >>> 0]);
+      if (stream) regs.push(stream.node.addListener(recheck));
+    }
+    if (timeout > 0) timer = setTimeout(() => finish(0), timeout);
+  }
+});
+
 var doPollSync = (fds, nfds) => {
   var count = 0;
   for (var i = 0, pollfd = fds; i < nfds; i++, pollfd += 8) {
@@ -6078,19 +6599,28 @@ var doPollSync = (fds, nfds) => {
 };
 
 function ___syscall_poll(fds, nfds, timeout) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(22, 0, 2, fds, nfds, timeout);
   return (((fds, nfds, timeout, sync) => {
     fds >>>= 0;
     try {
+      // When proxied from a worker (PTHREADS) or able to suspend (ASYNCIFY/JSPI),
+      // block on the wait-queue. This must run for every timeout (including zero):
+      // a proxied syscall's return is awaited by the caller thread, so it has to
+      // be a Promise even for a probe.
+      if (!sync) {
+        return doPollAsync(fds, nfds, timeout);
+      }
       var count = doPollSync(fds, nfds);
       return count;
     } catch (e) {
       if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
       return -e.errno;
     }
-  }))(fds, nfds, timeout, true);
+  }))(fds, nfds, timeout, !PThread.currentProxiedOperationCallerThread);
 }
 
 function ___syscall_poll_nonblocking(fds, nfds) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(23, 0, 1, fds, nfds);
   fds >>>= 0;
   try {
     return doPollSync(fds, nfds);
@@ -6101,6 +6631,7 @@ function ___syscall_poll_nonblocking(fds, nfds) {
 }
 
 function ___syscall_readlinkat(dirfd, path, buf, bufsize) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(24, 0, 1, dirfd, path, buf, bufsize);
   path >>>= 0;
   buf >>>= 0;
   bufsize >>>= 0;
@@ -6123,6 +6654,7 @@ function ___syscall_readlinkat(dirfd, path, buf, bufsize) {
 }
 
 function ___syscall_recvfrom(fd, buf, len, flags, addr, alen) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(25, 0, 1, fd, buf, len, flags, addr, alen);
   buf >>>= 0;
   len >>>= 0;
   addr >>>= 0;
@@ -6144,6 +6676,7 @@ function ___syscall_recvfrom(fd, buf, len, flags, addr, alen) {
 }
 
 function ___syscall_renameat(olddirfd, oldpath, newdirfd, newpath) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(26, 0, 1, olddirfd, oldpath, newdirfd, newpath);
   oldpath >>>= 0;
   newpath >>>= 0;
   try {
@@ -6160,6 +6693,7 @@ function ___syscall_renameat(olddirfd, oldpath, newdirfd, newpath) {
 }
 
 function ___syscall_rmdir(path) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(27, 0, 1, path);
   path >>>= 0;
   try {
     path = SYSCALLS.getStr(path);
@@ -6172,6 +6706,7 @@ function ___syscall_rmdir(path) {
 }
 
 function ___syscall_sendto(fd, buf, len, flags, addr, alen) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(28, 0, 1, fd, buf, len, flags, addr, alen);
   buf >>>= 0;
   len >>>= 0;
   addr >>>= 0;
@@ -6191,6 +6726,7 @@ function ___syscall_sendto(fd, buf, len, flags, addr, alen) {
 }
 
 function ___syscall_setsockopt(fd, level, optname, optval, optlen, unused) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(29, 0, 1, fd, level, optname, optval, optlen, unused);
   optval >>>= 0;
   try {
     getSocketFromFD(fd);
@@ -6203,6 +6739,7 @@ function ___syscall_setsockopt(fd, level, optname, optval, optlen, unused) {
 }
 
 function ___syscall_shutdown(fd, how, u1, u2, u3, u4) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(30, 0, 1, fd, how, u1, u2, u3, u4);
   try {
     var sock = getSocketFromFD(fd);
     return -ENOSYS;
@@ -6213,6 +6750,7 @@ function ___syscall_shutdown(fd, how, u1, u2, u3, u4) {
 }
 
 function ___syscall_socket(domain, type, protocol, u1, u2, u3) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(31, 0, 1, domain, type, protocol, u1, u2, u3);
   try {
     var sock = SOCKFS.createSocket(domain, type, protocol);
     return sock.stream.fd;
@@ -6223,6 +6761,7 @@ function ___syscall_socket(domain, type, protocol, u1, u2, u3) {
 }
 
 function ___syscall_stat64(path, buf) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(32, 0, 1, path, buf);
   path >>>= 0;
   buf >>>= 0;
   try {
@@ -6251,6 +6790,7 @@ function ___syscall_uname(buf) {
 const AT_REMOVEDIR = 512;
 
 function ___syscall_unlinkat(dirfd, path, flags) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(33, 0, 1, dirfd, path, flags);
   path >>>= 0;
   try {
     path = SYSCALLS.getStr(path);
@@ -6276,7 +6816,7 @@ var AsciiToString_cache = {};
 var AsciiToString = ptr => {
   ptr >>>= 0;
   var origPtr = ptr;
-  var useCache = ptr >= 1024 && ptr < 8222976;
+  var useCache = ptr >= 1024 && ptr < 8243760;
   if (useCache) {
     var rtn = AsciiToString_cache[origPtr];
     if (rtn != null) {
@@ -6486,8 +7026,6 @@ function __embind_register_emval(typeID) {
 }
 
 /** @type {!Float32Array} */ var HEAPF32;
-
-/** @type {!Float64Array} */ var HEAPF64;
 
 var floatReadValueFromPointer = (name, width) => {
   switch (width) {
@@ -6782,12 +7320,6 @@ var _emAudioDispatchProcessorCallback = e => {
 
 var emAudio = {};
 
-var stackAlloc = sz => __emscripten_stack_alloc(sz);
-
-var stackRestore = val => __emscripten_stack_restore(val);
-
-var stackSave = () => _emscripten_stack_get_current();
-
 function __emscripten_create_audio_worklet(wwID, contextHandle, stackLowestAddress, stackSize, pthreadPtr, callback, userData) {
   stackLowestAddress >>>= 0;
   pthreadPtr >>>= 0;
@@ -6836,7 +7368,9 @@ function __emscripten_create_audio_worklet(wwID, contextHandle, stackLowestAddre
       wasmMemory,
       stackLowestAddress,
       // sb = stack base
-      stackSize
+      stackSize,
+      // sz = stack size
+      pthreadPtr
     });
     audioWorklet.port.onmessage = _emAudioDispatchProcessorCallback;
     getWasmTableEntry(callback)(contextHandle, EM_TRUE, userData);
@@ -6886,6 +7420,7 @@ var Fetch = {
   },
   async init() {
     Fetch.xhrs = new HandleAllocator;
+    if (ENVIRONMENT_IS_PTHREAD) return;
     addRunDependency("library_fetch_init");
     try {
       var db = await Fetch.openDatabase("emscripten_filesystem", 1);
@@ -6907,6 +7442,21 @@ function __emscripten_fetch_get_response_headers(id, dst, dstSizeBytes) {
 
 function __emscripten_fetch_get_response_headers_length(id) {
   return lengthBytesUTF8(Fetch.xhrs.get(id).getAllResponseHeaders());
+}
+
+function __emscripten_init_main_thread_js(tb) {
+  tb >>>= 0;
+  var can_block = !ENVIRONMENT_IS_WEB;
+  // Feature detect whether the main thread can block.
+  try {
+    Atomics.wait((growMemViews(), HEAP32), 0, 0, 0);
+    can_block = true;
+  } catch (e) {}
+  // Pass the thread address to the native code where they are stored in wasm
+  // globals which act as a form of TLS. Global constructors trying
+  // to access this value will read the wrong value, but that is UB anyway.
+  __emscripten_thread_init(tb, /*is_main=*/ !ENVIRONMENT_IS_WORKER, /*is_runtime=*/ 1, can_block, /*default_stacksize=*/ 5242880, /*start_profiling=*/ false);
+  PThread.threadInitTLS();
 }
 
 const EM_LOG_CONSOLE = 1;
@@ -7011,10 +7561,103 @@ function __emscripten_log_formatted(flags, str) {
   }
 }
 
+function __emscripten_notify_mailbox_postmessage(targetThread, currThreadId) {
+  targetThread >>>= 0;
+  currThreadId >>>= 0;
+  if (targetThread == currThreadId) {
+    setTimeout(checkMailbox);
+  } else if (ENVIRONMENT_IS_PTHREAD) {
+    postMessage({
+      targetThread,
+      cmd: CMD_CHECK_MAILBOX
+    });
+  } else {
+    var worker = PThread.pthreads[targetThread];
+    if (!worker) {
+      return;
+    }
+    worker.postMessage({
+      cmd: CMD_CHECK_MAILBOX
+    });
+  }
+}
+
+var proxiedJSCallArgs = [];
+
+function __emscripten_receive_on_main_thread_js(funcIndex, emAsmAddr, callingThread, bufSize, args, ctx, ctxArgs) {
+  emAsmAddr >>>= 0;
+  callingThread >>>= 0;
+  args >>>= 0;
+  ctx >>>= 0;
+  ctxArgs >>>= 0;
+  // Sometimes we need to backproxy events to the calling thread (e.g.
+  // HTML5 DOM events handlers such as
+  // emscripten_set_mousemove_callback()), so keep track in a globally
+  // accessible variable about the thread that initiated the proxying.
+  proxiedJSCallArgs.length = 0;
+  var b = ((args) >>> 3);
+  var end = ((args + bufSize) >>> 3);
+  while (b < end) {
+    var arg;
+    if ((growMemViews(), HEAP64)[b++ >>> 0]) {
+      // It's a BigInt.
+      arg = (growMemViews(), HEAP64)[b++ >>> 0];
+    } else {
+      // It's a Number.
+      arg = (growMemViews(), HEAPF64)[b++ >>> 0];
+    }
+    proxiedJSCallArgs.push(arg);
+  }
+  // Proxied JS library funcs use funcIndex and EM_ASM functions use emAsmAddr
+  var func = emAsmAddr ? ASM_CONSTS[emAsmAddr] : proxiedFunctionTable[funcIndex];
+  PThread.currentProxiedOperationCallerThread = callingThread;
+  var rtn = func(...proxiedJSCallArgs);
+  PThread.currentProxiedOperationCallerThread = 0;
+  var coerceRtn = rtn => rtn;
+  if (ctx) {
+    // A PROXY_SYNC_ASYNC / PROXY_PROMISE function may complete synchronously
+    // with a plain value, so we cannot just do `rtn.then(..)` here.
+    Promise.resolve(rtn).then(resolvedRtn => __emscripten_run_js_on_main_thread_done(ctx, ctxArgs, coerceRtn(resolvedRtn), true), () => __emscripten_run_js_on_main_thread_done(ctx, ctxArgs, 0, false));
+    return;
+  }
+  rtn = coerceRtn(rtn);
+  return rtn;
+}
+
 var __emscripten_runtime_keepalive_clear = () => {
   noExitRuntime = false;
   runtimeKeepaliveCounter = 0;
 };
+
+function __emscripten_thread_cleanup(thread) {
+  thread >>>= 0;
+  // Called when a thread needs to be cleaned up so it can be reused.
+  // A thread is considered reusable when it either returns from its
+  // entry point, calls pthread_exit, or acts upon a cancellation.
+  // Detached threads are responsible for calling this themselves,
+  // otherwise pthread_join is responsible for calling this.
+  if (!ENVIRONMENT_IS_PTHREAD) cleanupThread(thread); else postMessage({
+    cmd: CMD_CLEANUP_THREAD,
+    thread
+  });
+}
+
+function __emscripten_thread_set_strongref(thread) {
+  thread >>>= 0;
+  // Called when a thread needs to be strongly referenced.
+  // Currently only used for:
+  // - keeping the "main" thread alive in PROXY_TO_PTHREAD mode;
+  // - crashed threads that need to propagate the uncaught exception
+  //   back to the main thread.
+  if (ENVIRONMENT_IS_NODE) {
+    var worker = PThread.pthreads[thread];
+    worker.ref();
+    // Also, record that we called strongref, in case this function is called
+    // bafore the 'loaded' callback from the thread (where we would normally
+    // `unref` it.
+    worker.strongref = 1;
+  }
+}
 
 const INT53_MAX = 9007199254740992;
 
@@ -7132,6 +7775,7 @@ function __mktime_js(tmPtr) {
 }
 
 function __mmap_js(len, prot, flags, fd, offset, allocated, addr) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(34, 0, 1, len, prot, flags, fd, offset, allocated, addr);
   len >>>= 0;
   offset = bigintToI53Checked(offset);
   allocated >>>= 0;
@@ -7150,6 +7794,7 @@ function __mmap_js(len, prot, flags, fd, offset, allocated, addr) {
 }
 
 function __munmap_js(addr, len, prot, flags, fd, offset) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(35, 0, 1, addr, len, prot, flags, fd, offset);
   addr >>>= 0;
   len >>>= 0;
   offset = bigintToI53Checked(offset);
@@ -7229,7 +7874,8 @@ var _emscripten_get_now;
 // with
 // Audio Worklets enabled, do a dynamic check for its presence.
 if (globalThis.performance?.now) {
-  _emscripten_get_now = () => performance.now();
+  const {timeOrigin} = performance;
+  _emscripten_get_now = () => timeOrigin + performance.now();
 } else {
   _emscripten_get_now = Date.now;
 }
@@ -7279,6 +7925,18 @@ var readEmAsmArgs = (sigPtr, buf) => {
 
 var runMainThreadEmAsm = (emAsmAddr, sigPtr, argbuf, sync) => {
   var args = readEmAsmArgs(sigPtr, argbuf);
+  if (ENVIRONMENT_IS_PTHREAD) {
+    // EM_ASM functions are variadic, receiving the actual arguments as a buffer
+    // in memory. the last parameter (argBuf) points to that data. We need to
+    // always un-variadify that, *before proxying*, as in the async case this
+    // is a stack allocation that LLVM made, which may go away before the main
+    // thread gets the message. For that reason we handle proxying *after* the
+    // call to readEmAsmArgs, and therefore we do that manually here instead
+    // of using __proxy. (And for simplicity, do the same in the sync
+    // case as well, even though it's not strictly necessary, to keep the two
+    // code paths as similar as possible on both sides.)
+    return proxyToMainThread(0, emAsmAddr, sync, ...args);
+  }
   return ASM_CONSTS[emAsmAddr](...args);
 };
 
@@ -7327,24 +7985,37 @@ function emAudioWorkletPostFunction(audioContext, funcPtr, args) {
   });
 }
 
-var emscripten_audio_worklet_post_function_1 = (audioContext, funcPtr, arg0) => {
-  emAudioWorkletPostFunction(audioContext, funcPtr, [ arg0 ]);
+var emscripten_audio_worklet_post_function_2 = (audioContext, funcPtr, arg0, arg1) => {
+  emAudioWorkletPostFunction(audioContext, funcPtr, [ arg0, arg1 ]);
 };
 
-function _emscripten_audio_worklet_post_function_vi(audioContext, funcPtr, arg0) {
+function _emscripten_audio_worklet_post_function_vii(audioContext, funcPtr, arg0, arg1) {
   funcPtr >>>= 0;
-  emscripten_audio_worklet_post_function_1(audioContext, funcPtr, arg0);
+  emscripten_audio_worklet_post_function_2(audioContext, funcPtr, arg0, arg1);
 }
+
+var runtimeKeepalivePop = () => {
+  runtimeKeepaliveCounter -= 1;
+};
 
 const EM_TIMING_RAF = 1;
 
 const EM_TIMING_SETTIMEOUT = 0;
+
+var runtimeKeepalivePush = () => {
+  runtimeKeepaliveCounter += 1;
+};
 
 var _emscripten_set_main_loop_timing = (mode, value) => {
   MainLoop.timingMode = mode;
   MainLoop.timingValue = value;
   if (!MainLoop.func) {
     return 1;
+  }
+  // If there is no existing scheduler then we are transitioning from
+  // inactive to active and we add to runtime keepalive counter.
+  if (!MainLoop.scheduler) {
+    runtimeKeepalivePush();
   }
   if (mode == EM_TIMING_SETTIMEOUT) {
     MainLoop.scheduler = function MainLoop_scheduler_setTimeout() {
@@ -7479,6 +8150,7 @@ var MainLoop = {
       MainLoop.scheduler = null;
       // Incrementing this signals the previous main loop that it's now become old, and it must return.
       MainLoop.currentlyRunningMainloop++;
+      runtimeKeepalivePop();
     }
   },
   resume() {
@@ -7549,6 +8221,8 @@ var _emscripten_cancel_main_loop = () => {
   MainLoop.pause();
   MainLoop.func = null;
 };
+
+var _emscripten_check_blocking_allowed = () => {};
 
 var emscriptenGetAudioObject = objectHandle => emAudio[objectHandle];
 
@@ -7636,6 +8310,8 @@ function _emscripten_create_wasm_audio_worklet_processor_async(contextHandle, op
   });
 }
 
+var _emscripten_current_thread_is_audio_worklet = () => ENVIRONMENT_IS_AUDIO_WORKLET;
+
 var _emscripten_destroy_audio_context = contextHandle => {
   emAudio[contextHandle].suspend();
   delete emAudio[contextHandle];
@@ -7657,6 +8333,10 @@ const EMSCRIPTEN_RESULT_SUCCESS = 0;
 const EMSCRIPTEN_RESULT_INVALID_PARAM = -5;
 
 const EMSCRIPTEN_RESULT_UNKNOWN_TARGET = -4;
+
+const EM_CALLBACK_THREAD_CONTEXT_CALLING_THREAD = 2;
+
+const EM_CALLBACK_THREAD_CONTEXT_MAIN_RUNTIME_THREAD = 1;
 
 var JSEvents = {
   removeAllEventListeners() {
@@ -7766,6 +8446,27 @@ var JSEvents = {
     }
     return success ? EMSCRIPTEN_RESULT_SUCCESS : EMSCRIPTEN_RESULT_INVALID_PARAM;
   },
+  getTargetThreadForEventCallback(targetThread = undefined) {
+    switch (targetThread) {
+     case EM_CALLBACK_THREAD_CONTEXT_MAIN_RUNTIME_THREAD:
+      // The event callback for the current event should be called on the
+      // main browser thread. (0 == don't proxy)
+      return 0;
+
+     case EM_CALLBACK_THREAD_CONTEXT_CALLING_THREAD:
+      // The event callback for the current event should be backproxied to
+      // the thread that is registering the event.
+      // This can be 0 in the case that the caller uses
+      // EM_CALLBACK_THREAD_CONTEXT_CALLING_THREAD but on the main thread
+      // itself.
+      return PThread.currentProxiedOperationCallerThread;
+
+     default:
+      // The event callback for the current event should be proxied to the
+      // given specific thread.
+      return targetThread;
+    }
+  },
   getNodeNameForTarget(target) {
     if (target == window) return "#window";
     if (target == screen) return "#screen";
@@ -7814,15 +8515,32 @@ var findEventTarget = target => {
   return domElement;
 };
 
+var getCanvasSizeCallingThread = (target, width, height) => {
+  var canvas = findCanvasEventTarget(target);
+  if (!canvas) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
+  if (!canvas.controlTransferredOffscreen) {
+    (growMemViews(), HEAP32)[((width) >>> 2) >>> 0] = canvas.width;
+    (growMemViews(), HEAP32)[((height) >>> 2) >>> 0] = canvas.height;
+  } else {
+    return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
+  }
+  return EMSCRIPTEN_RESULT_SUCCESS;
+};
+
+function getCanvasSizeMainThread(target, width, height) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(37, 0, 1, target, width, height);
+  return getCanvasSizeCallingThread(target, width, height);
+}
+
 function _emscripten_get_canvas_element_size(target, width, height) {
   target >>>= 0;
   width >>>= 0;
   height >>>= 0;
   var canvas = findCanvasEventTarget(target);
-  if (!canvas) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
-  (growMemViews(), HEAP32)[((width) >>> 2) >>> 0] = canvas.width;
-  (growMemViews(), HEAP32)[((height) >>> 2) >>> 0] = canvas.height;
-  return EMSCRIPTEN_RESULT_SUCCESS;
+  if (canvas) {
+    return getCanvasSizeCallingThread(target, width, height);
+  }
+  return getCanvasSizeMainThread(target, width, height);
 }
 
 var getCanvasElementSize = target => {
@@ -7840,7 +8558,7 @@ const EMSCRIPTEN_EVENT_CANVASRESIZED = 37;
 
 var callCanvasResizedCallback = strategy => {
   if (strategy.canvasResizedCallback) {
-    getWasmTableEntry(strategy.canvasResizedCallback)(EMSCRIPTEN_EVENT_CANVASRESIZED, 0, strategy.canvasResizedCallbackUserData);
+    if (strategy.canvasResizedCallbackTargetThread) __emscripten_run_callback_on_thread(strategy.canvasResizedCallbackTargetThread, strategy.canvasResizedCallback, EMSCRIPTEN_EVENT_CANVASRESIZED, 0, 0, strategy.canvasResizedCallbackUserData); else getWasmTableEntry(strategy.canvasResizedCallback)(EMSCRIPTEN_EVENT_CANVASRESIZED, 0, strategy.canvasResizedCallbackUserData);
   }
 };
 
@@ -7850,13 +8568,43 @@ function getFullscreenElement() {
   return document.fullscreenElement ?? document.webkitFullscreenElement;
 }
 
+const GL_VIEWPORT = 2978;
+
+var setCanvasElementSizeCallingThread = (target, width, height) => {
+  var canvas = findCanvasEventTarget(target);
+  if (!canvas) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
+  if (!canvas.controlTransferredOffscreen) {
+    var autoResizeViewport = false;
+    if (canvas.GLctxObject?.GLctx) {
+      var prevViewport = canvas.GLctxObject.GLctx.getParameter(GL_VIEWPORT);
+      // TODO: Perhaps autoResizeViewport should only be true if FBO 0 is currently active?
+      autoResizeViewport = (!prevViewport[0] && !prevViewport[1] && prevViewport[2] === canvas.width && prevViewport[3] === canvas.height);
+    }
+    canvas.width = width;
+    canvas.height = height;
+    if (autoResizeViewport) {
+      // TODO: Add -sCANVAS_RESIZE_SETS_GL_VIEWPORT=0/1 option (default=1). This is commonly
+      // done and several graphics engines depend on this, but this can be quite disruptive.
+      canvas.GLctxObject.GLctx.viewport(0, 0, width, height);
+    }
+  } else {
+    return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
+  }
+  return EMSCRIPTEN_RESULT_SUCCESS;
+};
+
+function setCanvasElementSizeMainThread(target, width, height) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(38, 0, 1, target, width, height);
+  return setCanvasElementSizeCallingThread(target, width, height);
+}
+
 function _emscripten_set_canvas_element_size(target, width, height) {
   target >>>= 0;
   var canvas = findCanvasEventTarget(target);
-  if (!canvas) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
-  canvas.width = width;
-  canvas.height = height;
-  return EMSCRIPTEN_RESULT_SUCCESS;
+  if (canvas) {
+    return setCanvasElementSizeCallingThread(target, width, height);
+  }
+  return setCanvasElementSizeMainThread(target, width, height);
 }
 
 var setCanvasElementSize = (target, width, height) => {
@@ -8020,7 +8768,8 @@ var JSEvents_requestFullscreen = (target, strategy) => {
   return EMSCRIPTEN_RESULT_SUCCESS;
 };
 
-var _emscripten_exit_fullscreen = () => {
+function _emscripten_exit_fullscreen() {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(36, 0, 1);
   if (!JSEvents.fullscreenEnabled()) return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
   // Make sure no queued up calls will fire after this.
   JSEvents.removeDeferredCalls(JSEvents_requestFullscreen);
@@ -8033,7 +8782,7 @@ var _emscripten_exit_fullscreen = () => {
     return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
   }
   return EMSCRIPTEN_RESULT_SUCCESS;
-};
+}
 
 var requestPointerLock = target => {
   if (target.requestPointerLock) {
@@ -8049,12 +8798,18 @@ var requestPointerLock = target => {
   return EMSCRIPTEN_RESULT_SUCCESS;
 };
 
-var _emscripten_exit_pointerlock = () => {
+function _emscripten_exit_pointerlock() {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(39, 0, 1);
   // Make sure no queued up calls will fire after this.
   JSEvents.removeDeferredCalls(requestPointerLock);
   if (!document.exitPointerLock) return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
   document.exitPointerLock();
   return EMSCRIPTEN_RESULT_SUCCESS;
+}
+
+var _emscripten_exit_with_live_runtime = () => {
+  runtimeKeepalivePush();
+  throw "unwind";
 };
 
 function _emscripten_fetch_free(id) {
@@ -8068,9 +8823,40 @@ function _emscripten_fetch_free(id) {
   }
 }
 
-var _emscripten_get_device_pixel_ratio = () => globalThis.devicePixelRatio ?? 1;
+const EMSCRIPTEN_RESULT_NO_DATA = -7;
+
+var batteryManager;
+
+var fillBatteryEventData = (eventStruct, battery) => {
+  (growMemViews(), HEAPF64)[((eventStruct) >>> 3) >>> 0] = battery.chargingTime;
+  (growMemViews(), HEAPF64)[(((eventStruct) + (8)) >>> 3) >>> 0] = battery.dischargingTime;
+  (growMemViews(), HEAPF64)[(((eventStruct) + (16)) >>> 3) >>> 0] = battery.level;
+  (growMemViews(), HEAP8)[(eventStruct) + (24) >>> 0] = battery.charging;
+};
+
+var hasBatteryAPI = () => globalThis.navigator?.getBattery;
+
+function _emscripten_get_battery_status(batteryState) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(40, 0, 1, batteryState);
+  batteryState >>>= 0;
+  if (!hasBatteryAPI()) return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
+  if (!batteryManager) {
+    navigator.getBattery().then(b => {
+      batteryManager = b;
+    });
+    return EMSCRIPTEN_RESULT_NO_DATA;
+  }
+  fillBatteryEventData(batteryState, batteryManager);
+  return EMSCRIPTEN_RESULT_SUCCESS;
+}
+
+function _emscripten_get_device_pixel_ratio() {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(41, 0, 1);
+  return globalThis.devicePixelRatio ?? 1;
+}
 
 function _emscripten_get_element_css_size(target, width, height) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(42, 0, 1, target, width, height);
   target >>>= 0;
   width >>>= 0;
   height >>>= 0;
@@ -8107,13 +8893,12 @@ var fillFullscreenChangeEventData = eventStruct => {
 };
 
 function _emscripten_get_fullscreen_status(fullscreenStatus) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(43, 0, 1, fullscreenStatus);
   fullscreenStatus >>>= 0;
   if (!JSEvents.fullscreenEnabled()) return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
   fillFullscreenChangeEventData(fullscreenStatus);
   return EMSCRIPTEN_RESULT_SUCCESS;
 }
-
-const EMSCRIPTEN_RESULT_NO_DATA = -7;
 
 const EM_HTML5_MEDIUM_STRING_LEN_BYTES = 64;
 
@@ -8135,6 +8920,7 @@ var fillGamepadEventData = (eventStruct, e) => {
 };
 
 function _emscripten_get_gamepad_status(index, gamepadState) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(44, 0, 1, index, gamepadState);
   gamepadState >>>= 0;
   // INVALID_PARAM is returned on a Gamepad index that never was there.
   if (index < 0 || index >= JSEvents.lastGamepadState.length) return EMSCRIPTEN_RESULT_INVALID_PARAM;
@@ -8164,14 +8950,22 @@ function _emscripten_get_main_loop_timing(mode, value) {
   if (value) (growMemViews(), HEAP32)[((value) >>> 2) >>> 0] = MainLoop.timingValue;
 }
 
-var _emscripten_get_num_gamepads = () => JSEvents.lastGamepadState.length;
+function _emscripten_get_num_gamepads() {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(45, 0, 1);
+  // N.B. Do not call emscripten_get_num_gamepads() unless having first called
+  // emscripten_sample_gamepad_data(), and that has returned EMSCRIPTEN_RESULT_SUCCESS.
+  // Otherwise the following line will throw an exception.
+  return JSEvents.lastGamepadState.length;
+}
 
 const SDL_FULLSCREEN = 8388608;
 
 /** @param {number=} timeout */ var safeSetTimeout = (func, timeout) => {
+  runtimeKeepalivePush();
   var id = safeSetTimeout.nextId++;
   safeSetTimeout.pending.set(id, setTimeout(() => {
     safeSetTimeout.pending.delete(id);
+    runtimeKeepalivePop();
     callUserCallback(func);
   }, timeout));
   return id;
@@ -8599,6 +9393,7 @@ var getPreloadedImageData = (path, w, h) => {
 };
 
 function _emscripten_get_preloaded_image_data_from_FILE(file, w, h) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(46, 0, 1, file, w, h);
   file >>>= 0;
   w >>>= 0;
   h >>>= 0;
@@ -8611,6 +9406,7 @@ function _emscripten_get_preloaded_image_data_from_FILE(file, w, h) {
 }
 
 function _emscripten_get_screen_size(width, height) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(47, 0, 1, width, height);
   width >>>= 0;
   height >>>= 0;
   (growMemViews(), HEAP32)[((width) >>> 2) >>> 0] = screen.width;
@@ -8652,7 +9448,7 @@ var GL = {
   textures: [],
   shaders: [],
   vaos: [],
-  contexts: [],
+  contexts: {},
   offscreenCanvases: {},
   queries: [],
   samplers: [],
@@ -8720,8 +9516,11 @@ var GL = {
     return handle;
   },
   registerContext: (ctx, webGLContextAttributes) => {
-    // without pthreads a context is just an integer ID
-    var handle = GL.getNewId(GL.contexts);
+    // with pthreads a context is a location in memory with some synchronized
+    // data between threads
+    var handle = _malloc(8);
+    (growMemViews(), HEAPU32)[(((handle) + (4)) >>> 2) >>> 0] = _pthread_self();
+    // the thread pointer of the thread that owns the control of the context
     var context = {
       handle,
       attributes: webGLContextAttributes,
@@ -8759,6 +9558,7 @@ var GL = {
     if (GL.contexts[contextHandle]?.GLctx.canvas) {
       GL.contexts[contextHandle].GLctx.canvas.GLctxObject = undefined;
     }
+    _free(GL.contexts[contextHandle].handle);
     GL.contexts[contextHandle] = null;
   },
   initExtensions: context => {
@@ -11387,6 +12187,7 @@ var doRequestFullscreen = (target, strategy) => {
 };
 
 function _emscripten_request_fullscreen_strategy(target, deferUntilInEventHandler, fullscreenStrategy) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(48, 0, 1, target, deferUntilInEventHandler, fullscreenStrategy);
   target >>>= 0;
   fullscreenStrategy >>>= 0;
   var strategy = {
@@ -11394,6 +12195,7 @@ function _emscripten_request_fullscreen_strategy(target, deferUntilInEventHandle
     canvasResolutionScaleMode: (growMemViews(), HEAP32)[(((fullscreenStrategy) + (4)) >>> 2) >>> 0],
     filteringMode: (growMemViews(), HEAP32)[(((fullscreenStrategy) + (8)) >>> 2) >>> 0],
     deferUntilInEventHandler,
+    canvasResizedCallbackTargetThread: (growMemViews(), HEAP32)[(((fullscreenStrategy) + (20)) >>> 2) >>> 0],
     canvasResizedCallback: (growMemViews(), HEAP32)[(((fullscreenStrategy) + (12)) >>> 2) >>> 0],
     canvasResizedCallbackUserData: (growMemViews(), HEAP32)[(((fullscreenStrategy) + (16)) >>> 2) >>> 0]
   };
@@ -11401,6 +12203,7 @@ function _emscripten_request_fullscreen_strategy(target, deferUntilInEventHandle
 }
 
 function _emscripten_request_pointerlock(target, deferUntilInEventHandler) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(49, 0, 1, target, deferUntilInEventHandler);
   target >>>= 0;
   target = findEventTarget(target);
   if (!target) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
@@ -11492,7 +12295,8 @@ function _emscripten_run_script_string(ptr) {
   return me.buffer;
 }
 
-/** @suppress {checkTypes} */ var _emscripten_sample_gamepad_data = () => {
+/** @suppress {checkTypes} */ function _emscripten_sample_gamepad_data() {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(50, 0, 1);
   try {
     if (navigator.getGamepads) {
       return (JSEvents.lastGamepadState = navigator.getGamepads()) ? EMSCRIPTEN_RESULT_SUCCESS : EMSCRIPTEN_RESULT_NOT_SUPPORTED;
@@ -11501,11 +12305,9 @@ function _emscripten_run_script_string(ptr) {
     navigator.getGamepads = null;
   }
   return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
-};
+}
 
 const EMSCRIPTEN_EVENT_BEFOREUNLOAD = 28;
-
-const EM_CALLBACK_THREAD_CONTEXT_MAIN_RUNTIME_THREAD = 1;
 
 var registerBeforeUnloadEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString) => {
   var beforeUnloadEventHandlerFunc = e => {
@@ -11533,6 +12335,7 @@ var registerBeforeUnloadEventCallback = (target, userData, useCapture, callbackf
 };
 
 function _emscripten_set_beforeunload_callback_on_thread(userData, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(51, 0, 1, userData, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -11547,6 +12350,7 @@ function _emscripten_set_beforeunload_callback_on_thread(userData, callbackfunc,
 const EMSCRIPTEN_EVENT_BLUR = 12;
 
 var registerFocusEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 256;
   JSEvents.focusEvent ||= _malloc(eventSize);
   var focusEventHandlerFunc = e => {
@@ -11555,7 +12359,7 @@ var registerFocusEventCallback = (target, userData, useCapture, callbackfunc, ev
     var focusEvent = JSEvents.focusEvent;
     stringToUTF8(nodeName, focusEvent + 0, EM_HTML5_LONG_STRING_LEN_BYTES);
     stringToUTF8(id, focusEvent + 128, EM_HTML5_LONG_STRING_LEN_BYTES);
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, focusEvent, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, focusEvent, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, focusEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target: findEventTarget(target),
@@ -11570,6 +12374,7 @@ var registerFocusEventCallback = (target, userData, useCapture, callbackfunc, ev
 };
 
 function _emscripten_set_blur_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(52, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -11606,12 +12411,15 @@ var fillDeviceMotionEventData = (eventStruct, e, target) => {
 };
 
 var registerDeviceMotionEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 80;
   JSEvents.deviceMotionEvent ||= _malloc(eventSize);
   var deviceMotionEventHandlerFunc = e => {
     fillDeviceMotionEventData(JSEvents.deviceMotionEvent, e, target);
     // TODO: Thread-safety with respect to emscripten_get_devicemotion_status()
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, JSEvents.deviceMotionEvent, userData)) e.preventDefault();
+    if (targetThread) {
+      __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, JSEvents.deviceMotionEvent, eventSize, userData);
+    } else if (getWasmTableEntry(callbackfunc)(eventTypeId, JSEvents.deviceMotionEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target: findEventTarget(target),
@@ -11626,6 +12434,7 @@ var registerDeviceMotionEventCallback = (target, userData, useCapture, callbackf
 };
 
 function _emscripten_set_devicemotion_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(53, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -11633,6 +12442,7 @@ function _emscripten_set_devicemotion_callback_on_thread(userData, useCapture, c
 }
 
 function _emscripten_set_element_css_size(target, width, height) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(54, 0, 1, target, width, height);
   target >>>= 0;
   target = findEventTarget(target);
   if (!target) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
@@ -11644,6 +12454,7 @@ function _emscripten_set_element_css_size(target, width, height) {
 const EMSCRIPTEN_EVENT_FOCUS = 13;
 
 function _emscripten_set_focus_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(55, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -11654,12 +12465,13 @@ function _emscripten_set_focus_callback_on_thread(target, userData, useCapture, 
 const EMSCRIPTEN_EVENT_FULLSCREENCHANGE = 19;
 
 var registerFullscreenChangeEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 276;
   JSEvents.fullscreenChangeEvent ||= _malloc(eventSize);
   var fullscreenChangeEventHandlerFunc = e => {
     var fullscreenChangeEvent = JSEvents.fullscreenChangeEvent;
     fillFullscreenChangeEventData(fullscreenChangeEvent);
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, fullscreenChangeEvent, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, fullscreenChangeEvent, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, fullscreenChangeEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target,
@@ -11674,6 +12486,7 @@ var registerFullscreenChangeEventCallback = (target, userData, useCapture, callb
 };
 
 function _emscripten_set_fullscreenchange_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(56, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -11689,12 +12502,13 @@ function _emscripten_set_fullscreenchange_callback_on_thread(target, userData, u
 const EMSCRIPTEN_EVENT_GAMEPADCONNECTED = 26;
 
 var registerGamepadEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 1240;
   JSEvents.gamepadEvent ||= _malloc(eventSize);
   var gamepadEventHandlerFunc = e => {
     var gamepadEvent = JSEvents.gamepadEvent;
     fillGamepadEventData(gamepadEvent, e["gamepad"]);
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, gamepadEvent, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, gamepadEvent, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, gamepadEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target: findEventTarget(target),
@@ -11710,6 +12524,7 @@ var registerGamepadEventCallback = (target, userData, useCapture, callbackfunc, 
 };
 
 function _emscripten_set_gamepadconnected_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(57, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -11720,6 +12535,7 @@ function _emscripten_set_gamepadconnected_callback_on_thread(userData, useCaptur
 const EMSCRIPTEN_EVENT_GAMEPADDISCONNECTED = 27;
 
 function _emscripten_set_gamepaddisconnected_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(58, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -11732,6 +12548,7 @@ const EMSCRIPTEN_EVENT_KEYDOWN = 2;
 const EM_HTML5_SHORT_STRING_LEN_BYTES = 32;
 
 var registerKeyEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 160;
   JSEvents.keyEvent ||= _malloc(eventSize);
   var keyEventHandlerFunc = e => {
@@ -11751,7 +12568,7 @@ var registerKeyEventCallback = (target, userData, useCapture, callbackfunc, even
     stringToUTF8(e.code ?? "", keyEventData + 64, EM_HTML5_SHORT_STRING_LEN_BYTES);
     stringToUTF8(e.char ?? "", keyEventData + 96, EM_HTML5_SHORT_STRING_LEN_BYTES);
     stringToUTF8(e.locale ?? "", keyEventData + 128, EM_HTML5_SHORT_STRING_LEN_BYTES);
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, keyEventData, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, keyEventData, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, keyEventData, userData)) e.preventDefault();
   };
   var eventHandler = {
     target: findEventTarget(target),
@@ -11766,6 +12583,7 @@ var registerKeyEventCallback = (target, userData, useCapture, callbackfunc, even
 };
 
 function _emscripten_set_keydown_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(59, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -11776,6 +12594,7 @@ function _emscripten_set_keydown_callback_on_thread(target, userData, useCapture
 const EMSCRIPTEN_EVENT_KEYPRESS = 1;
 
 function _emscripten_set_keypress_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(60, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -11786,6 +12605,7 @@ function _emscripten_set_keypress_callback_on_thread(target, userData, useCaptur
 const EMSCRIPTEN_EVENT_KEYUP = 3;
 
 function _emscripten_set_keyup_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(61, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -11831,12 +12651,13 @@ var fillOrientationChangeEventData = eventStruct => {
 };
 
 var registerOrientationChangeEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 8;
   JSEvents.orientationChangeEvent ||= _malloc(eventSize);
   var orientationChangeEventHandlerFunc = e => {
     var orientationChangeEvent = JSEvents.orientationChangeEvent;
     fillOrientationChangeEventData(orientationChangeEvent);
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, orientationChangeEvent, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, orientationChangeEvent, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, orientationChangeEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target,
@@ -11851,6 +12672,7 @@ var registerOrientationChangeEventCallback = (target, userData, useCapture, call
 };
 
 function _emscripten_set_orientationchange_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(62, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -11872,12 +12694,13 @@ var fillPointerlockChangeEventData = eventStruct => {
 };
 
 var registerPointerlockChangeEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 257;
   JSEvents.pointerlockChangeEvent ||= _malloc(eventSize);
   var pointerlockChangeEventHandlerFunc = e => {
     var pointerlockChangeEvent = JSEvents.pointerlockChangeEvent;
     fillPointerlockChangeEventData(pointerlockChangeEvent);
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, pointerlockChangeEvent, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, pointerlockChangeEvent, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, pointerlockChangeEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target,
@@ -11892,6 +12715,7 @@ var registerPointerlockChangeEventCallback = (target, userData, useCapture, call
 };
 
 function _emscripten_set_pointerlockchange_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(63, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -11907,6 +12731,7 @@ function _emscripten_set_pointerlockchange_callback_on_thread(target, userData, 
 const EMSCRIPTEN_EVENT_RESIZE = 10;
 
 var registerUiEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 36;
   JSEvents.uiEvent ||= _malloc(eventSize);
   target = findEventTarget(target);
@@ -11936,7 +12761,7 @@ var registerUiEventCallback = (target, userData, useCapture, callbackfunc, event
     (growMemViews(), HEAP32)[(((uiEvent) + (28)) >>> 2) >>> 0] = pageXOffset | 0;
     // scroll offsets are float
     (growMemViews(), HEAP32)[(((uiEvent) + (32)) >>> 2) >>> 0] = pageYOffset | 0;
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, uiEvent, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, uiEvent, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, uiEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target,
@@ -11951,6 +12776,7 @@ var registerUiEventCallback = (target, userData, useCapture, callbackfunc, event
 };
 
 function _emscripten_set_resize_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(64, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -11969,12 +12795,13 @@ var fillVisibilityChangeEventData = eventStruct => {
 };
 
 var registerVisibilityChangeEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 8;
   JSEvents.visibilityChangeEvent ||= _malloc(eventSize);
   var visibilityChangeEventHandlerFunc = e => {
     var visibilityChangeEvent = JSEvents.visibilityChangeEvent;
     fillVisibilityChangeEventData(visibilityChangeEvent);
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, visibilityChangeEvent, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, visibilityChangeEvent, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, visibilityChangeEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target,
@@ -11989,6 +12816,7 @@ var registerVisibilityChangeEventCallback = (target, userData, useCapture, callb
 };
 
 function _emscripten_set_visibilitychange_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(65, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -12023,6 +12851,7 @@ var fillMouseEventData = (eventStruct, e, target) => {
 };
 
 var registerWheelEventCallback = (target, userData, useCapture, callbackfunc, eventTypeId, eventTypeString, targetThread) => {
+  targetThread = JSEvents.getTargetThreadForEventCallback(targetThread);
   const eventSize = 96;
   JSEvents.wheelEvent ||= _malloc(eventSize);
   // The DOM Level 3 events spec event 'wheel'
@@ -12033,7 +12862,7 @@ var registerWheelEventCallback = (target, userData, useCapture, callbackfunc, ev
     (growMemViews(), HEAPF64)[(((wheelEvent) + (72)) >>> 3) >>> 0] = e["deltaY"];
     (growMemViews(), HEAPF64)[(((wheelEvent) + (80)) >>> 3) >>> 0] = e["deltaZ"];
     (growMemViews(), HEAP32)[(((wheelEvent) + (88)) >>> 2) >>> 0] = e["deltaMode"];
-    if (getWasmTableEntry(callbackfunc)(eventTypeId, wheelEvent, userData)) e.preventDefault();
+    if (targetThread) __emscripten_run_callback_on_thread(targetThread, callbackfunc, eventTypeId, wheelEvent, eventSize, userData); else if (getWasmTableEntry(callbackfunc)(eventTypeId, wheelEvent, userData)) e.preventDefault();
   };
   var eventHandler = {
     target,
@@ -12049,6 +12878,7 @@ var registerWheelEventCallback = (target, userData, useCapture, callbackfunc, ev
 };
 
 function _emscripten_set_wheel_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(66, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12063,6 +12893,7 @@ function _emscripten_set_wheel_callback_on_thread(target, userData, useCapture, 
 }
 
 function _emscripten_set_window_title(title) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(67, 0, 1, title);
   title >>>= 0;
   return document.title = UTF8ToString(title);
 }
@@ -12369,6 +13200,7 @@ function fetchXHR(fetch, onsuccess, onerror, onprogress, onreadystatechange) {
   xhr.onreadystatechange = e => {
     // check if xhr was aborted by user and don't try to call back
     if (!Fetch.xhrs.has(id)) {
+      runtimeKeepalivePop();
       return;
     }
     (growMemViews(), HEAP16)[(((fetch) + (40)) >>> 1) >>> 0] = xhr.readyState;
@@ -12394,6 +13226,7 @@ function _emscripten_start_fetch(fetch, successcb, errorcb, progresscb, readysta
   fetch >>>= 0;
   // Avoid shutting down the runtime since we want to wait for the async
   // response.
+  runtimeKeepalivePush();
   var fetch_attr = fetch + 108;
   var onsuccess = (growMemViews(), HEAPU32)[(((fetch_attr) + (36)) >>> 2) >>> 0];
   var onerror = (growMemViews(), HEAPU32)[(((fetch_attr) + (40)) >>> 2) >>> 0];
@@ -12409,6 +13242,7 @@ function _emscripten_start_fetch(fetch, successcb, errorcb, progresscb, readysta
     }
   }
   var reportSuccess = (fetch, xhr, e) => {
+    runtimeKeepalivePop();
     doCallback(() => {
       if (onsuccess) getWasmTableEntry(onsuccess)(fetch); else successcb?.(fetch);
     });
@@ -12419,6 +13253,7 @@ function _emscripten_start_fetch(fetch, successcb, errorcb, progresscb, readysta
     });
   };
   var reportError = (fetch, e) => {
+    runtimeKeepalivePop();
     doCallback(() => {
       if (onerror) getWasmTableEntry(onerror)(fetch); else errorcb?.(fetch);
     });
@@ -12433,11 +13268,13 @@ function _emscripten_start_fetch(fetch, successcb, errorcb, progresscb, readysta
   };
   var cacheResultAndReportSuccess = (fetch, xhr, e) => {
     var storeSuccess = (fetch, xhr, e) => {
+      runtimeKeepalivePop();
       doCallback(() => {
         if (onsuccess) getWasmTableEntry(onsuccess)(fetch); else successcb?.(fetch);
       });
     };
     var storeError = (fetch, xhr, e) => {
+      runtimeKeepalivePop();
       doCallback(() => {
         if (onsuccess) getWasmTableEntry(onsuccess)(fetch); else successcb?.(fetch);
       });
@@ -13243,8 +14080,10 @@ function _emwgpuAdapterRequestDevice(adapterPtr, futureId, deviceLostFutureId, d
     }
     desc["label"] = WebGPU.makeStringFromOptionalStringView(descriptor + 4);
   }
+  runtimeKeepalivePush();
   // requestDevice
   WebGPU.Internals.futureInsert(futureId, adapter.requestDevice(desc).then(device => {
+    runtimeKeepalivePop();
     // requestDevice fulfilled
     callUserCallback(() => {
       WebGPU.Internals.jsObjectInsert(queuePtr, device.queue);
@@ -13275,6 +14114,7 @@ function _emwgpuAdapterRequestDevice(adapterPtr, futureId, deviceLostFutureId, d
       _emwgpuOnRequestDeviceCompleted(futureId, 1, devicePtr, 0);
     });
   }, ex => {
+    runtimeKeepalivePop();
     // requestDevice rejected
     callUserCallback(() => {
       var sp = stackSave();
@@ -13337,13 +14177,16 @@ function _emwgpuBufferMapAsync(bufferPtr, futureId, mode, offset, size) {
   var buffer = WebGPU.getJsObject(bufferPtr);
   WebGPU.Internals.bufferOnUnmaps[bufferPtr] = [];
   if (size == 4294967295) size = undefined;
+  runtimeKeepalivePush();
   // mapAsync
   WebGPU.Internals.futureInsert(futureId, buffer.mapAsync(mode, offset, size).then(() => {
+    runtimeKeepalivePop();
     // mapAsync fulfilled
     callUserCallback(() => {
       _emwgpuOnMapAsyncCompleted(futureId, 1, 0);
     });
   }, ex => {
+    runtimeKeepalivePop();
     // mapAsync rejected
     callUserCallback(() => {
       var sp = stackSave();
@@ -13465,8 +14308,10 @@ function _emwgpuInstanceRequestAdapter(instancePtr, futureId, options, adapterPt
     stackRestore(sp);
     return;
   }
+  runtimeKeepalivePush();
   // requestAdapter
   WebGPU.Internals.futureInsert(futureId, navigator.gpu.requestAdapter(opts).then(adapter => {
+    runtimeKeepalivePop();
     // requestAdapter fulfilled
     callUserCallback(() => {
       if (adapter) {
@@ -13480,6 +14325,7 @@ function _emwgpuInstanceRequestAdapter(instancePtr, futureId, options, adapterPt
       }
     });
   }, ex => {
+    runtimeKeepalivePop();
     // requestAdapter rejected
     callUserCallback(() => {
       var sp = stackSave();
@@ -13494,8 +14340,10 @@ function _emwgpuQueueOnSubmittedWorkDone(queuePtr, futureId) {
   queuePtr >>>= 0;
   futureId = bigintToI53Checked(futureId);
   var queue = WebGPU.getJsObject(queuePtr);
+  runtimeKeepalivePush();
   // onSubmittedWorkDone
   WebGPU.Internals.futureInsert(futureId, queue.onSubmittedWorkDone().then(() => {
+    runtimeKeepalivePop();
     // onSubmittedWorkDone fulfilled (assumed not to reject)
     callUserCallback(() => {
       _emwgpuOnWorkDoneCompleted(futureId, 1);
@@ -13552,6 +14400,7 @@ var getEnvStrings = () => {
 };
 
 function _environ_get(__environ, environ_buf) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(68, 0, 1, __environ, environ_buf);
   __environ >>>= 0;
   environ_buf >>>= 0;
   var bufSize = 0;
@@ -13566,6 +14415,7 @@ function _environ_get(__environ, environ_buf) {
 }
 
 function _environ_sizes_get(penviron_count, penviron_buf_size) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(69, 0, 1, penviron_count, penviron_buf_size);
   penviron_count >>>= 0;
   penviron_buf_size >>>= 0;
   var strings = getEnvStrings();
@@ -13579,6 +14429,7 @@ function _environ_sizes_get(penviron_count, penviron_buf_size) {
 }
 
 function _fd_close(fd) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(70, 0, 1, fd);
   try {
     var stream = SYSCALLS.getStreamFromFD(fd);
     FS.close(stream);
@@ -13598,6 +14449,7 @@ const __WASI_FILETYPE_REGULAR_FILE = 4;
 const __WASI_FILETYPE_SYMBOLIC_LINK = 7;
 
 function _fd_fdstat_get(fd, pbuf) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(71, 0, 1, fd, pbuf);
   pbuf >>>= 0;
   try {
     var rightsBase = 0;
@@ -13651,6 +14503,7 @@ const EWOULDBLOCK = 6;
 };
 
 function _fd_read(fd, iov, iovcnt, pnum) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(72, 0, 1, fd, iov, iovcnt, pnum);
   iov >>>= 0;
   iovcnt >>>= 0;
   pnum >>>= 0;
@@ -13666,6 +14519,7 @@ function _fd_read(fd, iov, iovcnt, pnum) {
 }
 
 function _fd_seek(fd, offset, whence, newOffset) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(73, 0, 1, fd, offset, whence, newOffset);
   offset = bigintToI53Checked(offset);
   newOffset >>>= 0;
   try {
@@ -13708,6 +14562,7 @@ function _fd_seek(fd, offset, whence, newOffset) {
 };
 
 function _fd_write(fd, iov, iovcnt, pnum) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(74, 0, 1, fd, iov, iovcnt, pnum);
   iov >>>= 0;
   iovcnt >>>= 0;
   pnum >>>= 0;
@@ -13753,6 +14608,7 @@ const INADDR_LOOPBACK = 2130706433;
 const IPPROTO_UDP = 17;
 
 function _getaddrinfo(node, service, hint, out) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(75, 0, 1, node, service, hint, out);
   node >>>= 0;
   service >>>= 0;
   hint >>>= 0;
@@ -13909,6 +14765,7 @@ const NI_NAMEREQD = 8;
 const NI_NUMERICHOST = 1;
 
 function _getnameinfo(sa, salen, node, nodelen, serv, servlen, flags) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(76, 0, 1, sa, salen, node, nodelen, serv, servlen, flags);
   sa >>>= 0;
   node >>>= 0;
   serv >>>= 0;
@@ -15076,15 +15933,21 @@ var _glUniformMatrix4fv = _emscripten_glUniformMatrix4fv;
 
 var _glUseProgram = _emscripten_glUseProgram;
 
+var _glVertexAttrib4f = _emscripten_glVertexAttrib4f;
+
 var _glVertexAttribPointer = _emscripten_glVertexAttribPointer;
 
 var _glViewport = _emscripten_glViewport;
+
+PThread.init();
 
 FS.createPreloadedFile = FS_createPreloadedFile;
 
 FS.preloadFile = FS_preloadFile;
 
-FS.staticInit();
+if (!ENVIRONMENT_IS_PTHREAD) {
+  FS.staticInit();
+}
 
 Fetch.init();
 
@@ -15165,8 +16028,14 @@ Module["FS_createLazyFile"] = FS_createLazyFile;
 // Begin JS library exports
 // End JS library exports
 // end include: postlibrary.js
+// proxiedFunctionTable specifies the list of functions that can be called
+// either synchronously or asynchronously from other threads in postMessage()d
+// or internally queued events. This way a pthread in a Worker can synchronously
+// access e.g. the DOM on the main thread.
+var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, ___syscall_accept4, ___syscall_bind, ___syscall_chdir, ___syscall_connect, ___syscall_dup3, ___syscall_fcntl64, ___syscall_fstat64, ___syscall_getcwd, ___syscall_getdents64, ___syscall_getpeername, ___syscall_getsockname, ___syscall_getsockopt, ___syscall_ioctl, ___syscall_listen, ___syscall_lstat64, ___syscall_mkdirat, ___syscall_newfstatat, ___syscall_openat, ___syscall_pipe2, ___syscall_poll, ___syscall_poll_nonblocking, ___syscall_readlinkat, ___syscall_recvfrom, ___syscall_renameat, ___syscall_rmdir, ___syscall_sendto, ___syscall_setsockopt, ___syscall_shutdown, ___syscall_socket, ___syscall_stat64, ___syscall_unlinkat, __mmap_js, __munmap_js, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data_from_FILE, _emscripten_get_screen_size, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _environ_get, _environ_sizes_get, _fd_close, _fd_fdstat_get, _fd_read, _fd_seek, _fd_write, _getaddrinfo, _getnameinfo ];
+
 var ASM_CONSTS = {
-  16572200: $0 => {
+  16595768: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -15174,7 +16043,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  16572415: () => {
+  16595983: () => {
     if (typeof (Module["SDL3"]) === "undefined") {
       Module["SDL3"] = {};
     }
@@ -15190,7 +16059,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16572729: ($0, $1, $2, $3) => {
+  16596297: ($0, $1, $2, $3) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -15221,7 +16090,7 @@ var ASM_CONSTS = {
     SDL3.ctx.putImageData(SDL3.image, 0, 0);
     return true;
   },
-  16573478: () => {
+  16597046: () => {
     var SDL3 = Module["SDL3"];
     SDL3["mouse_x"] = 0;
     SDL3["mouse_y"] = 0;
@@ -15247,7 +16116,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  16574166: ($0, $1, $2, $3, $4) => {
+  16597734: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -15268,20 +16137,20 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  16574824: $0 => {
+  16598392: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  16574907: () => {
+  16598475: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  16574976: () => Module["SDL3"]["mouse_x"],
-  16575014: () => Module["SDL3"]["mouse_y"],
-  16575052: $0 => Module["SDL3"]["mouse_buttons"][$0],
-  16575100: $0 => {
+  16598544: () => Module["SDL3"]["mouse_x"],
+  16598582: () => Module["SDL3"]["mouse_y"],
+  16598620: $0 => Module["SDL3"]["mouse_buttons"][$0],
+  16598668: $0 => {
     var data = $0;
     if (document.sdlEventHandlerLockKeysCheck) {
       document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
@@ -15293,10 +16162,10 @@ var ASM_CONSTS = {
     };
     document.addEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16575654: () => {
+  16599222: () => {
     document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16575738: $0 => {
+  16599306: $0 => {
     var target = document;
     if (target) {
       target.sdlEventHandlerMouseButtonUpGlobal = function(event) {
@@ -15310,7 +16179,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
     }
   },
-  16576099: $0 => {
+  16599667: $0 => {
     var SDL3 = Module["SDL3"];
     if (SDL3.makePointerEventCStruct === undefined) {
       SDL3.makePointerEventCStruct = function(left, top, event) {
@@ -15348,7 +16217,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16577091: $0 => {
+  16600659: $0 => {
     var id = UTF8ToString($0);
     try {
       var canvas = document.querySelector(id);
@@ -15358,23 +16227,23 @@ var ASM_CONSTS = {
     } catch (e) {}
     return false;
   },
-  16577257: () => document.hasFocus(),
-  16577289: () => {
+  16600825: () => document.hasFocus(),
+  16600857: () => {
     var target = document;
     if (target) {
       target.removeEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
       target.sdlEventHandlerMouseButtonUpGlobal = undefined;
     }
   },
-  16577471: () => document.body.clientWidth,
-  16577509: () => document.body.clientHeight,
-  16577548: () => window.innerWidth,
-  16577578: () => window.innerHeight,
-  16577609: () => window.outerWidth,
-  16577639: () => window.outerHeight,
-  16577670: () => window.pageXOffset,
-  16577701: () => window.pageYOffset,
-  16577732: ($0, $1) => {
+  16601039: () => document.body.clientWidth,
+  16601077: () => document.body.clientHeight,
+  16601116: () => window.innerWidth,
+  16601146: () => window.innerHeight,
+  16601177: () => window.outerWidth,
+  16601207: () => window.outerHeight,
+  16601238: () => window.pageXOffset,
+  16601269: () => window.pageYOffset,
+  16601300: ($0, $1) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -15412,7 +16281,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerPointerGeneric);
     }
   },
-  16579120: ($0, $1, $2) => {
+  16602688: ($0, $1, $2) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var data = $0;
@@ -15492,7 +16361,7 @@ var ASM_CONSTS = {
       target.addEventListener("dragleave", SDL3.eventHandlerDropDragend);
     }
   },
-  16581487: $0 => {
+  16605055: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -15520,7 +16389,7 @@ var ASM_CONSTS = {
       SDL3.eventHandlerDropDragend = undefined;
     }
   },
-  16582317: $0 => {
+  16605885: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       target.removeEventListener("pointerenter", target.sdlEventHandlerPointerEnter);
@@ -15535,7 +16404,7 @@ var ASM_CONSTS = {
       target.sdlEventHandlerPointerGeneric = undefined;
     }
   },
-  16583051: () => {
+  16606619: () => {
     if (!window.matchMedia) {
       return -1;
     }
@@ -15547,7 +16416,7 @@ var ASM_CONSTS = {
     }
     return -1;
   },
-  16583260: () => {
+  16606828: () => {
     if (typeof (Module["SDL3"]) !== "undefined") {
       var SDL3 = Module["SDL3"];
       SDL3.themeChangedMatchMedia.removeEventListener("change", SDL3.eventHandlerThemeChanged);
@@ -15555,14 +16424,14 @@ var ASM_CONSTS = {
       SDL3.eventHandlerThemeChanged = undefined;
     }
   },
-  16583513: () => window.innerWidth,
-  16583543: () => window.innerHeight,
-  16583574: $0 => {
+  16607081: () => window.innerWidth,
+  16607111: () => window.innerHeight,
+  16607142: $0 => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {
       _requestFullscreenThroughSDL($0);
     };
   },
-  16583683: ($0, $1) => {
+  16607251: ($0, $1) => {
     var ptr = Number($0);
     var len = Number($1);
     var pngData = (growMemViews(), HEAPU8).buffer instanceof ArrayBuffer ? (growMemViews(), 
@@ -15583,12 +16452,12 @@ var ASM_CONSTS = {
     }
     link.href = url;
   },
-  16584226: () => {
+  16607794: () => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {};
   },
-  16584300: () => window.innerWidth,
-  16584330: () => window.innerHeight,
-  16584361: $0 => {
+  16607868: () => window.innerWidth,
+  16607898: () => window.innerHeight,
+  16607929: $0 => {
     var canvas = document.querySelector(UTF8ToString($0));
     canvas.SDL3_original_position = canvas.style.position;
     canvas.SDL3_original_top = canvas.style.top;
@@ -15609,7 +16478,7 @@ var ASM_CONSTS = {
     canvas.style.top = "0";
     canvas.style.left = "0";
   },
-  16585059: () => {
+  16608627: () => {
     var div = document.getElementById("SDL3_fill_document_background_elements");
     if (div) {
       if (div.SDL3_canvas_nextsib) {
@@ -15626,7 +16495,7 @@ var ASM_CONSTS = {
       div.remove();
     }
   },
-  16585618: () => {
+  16609186: () => {
     if (window.matchMedia) {
       var SDL3 = Module["SDL3"];
       SDL3.eventHandlerThemeChanged = function(event) {
@@ -15636,7 +16505,7 @@ var ASM_CONSTS = {
       SDL3.themeChangedMatchMedia.addEventListener("change", SDL3.eventHandlerThemeChanged);
     }
   },
-  16585940: ($0, $1, $2, $3, $4) => {
+  16609508: ($0, $1, $2, $3, $4) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     var background = UTF8ToString($2);
@@ -15656,7 +16525,7 @@ var ASM_CONSTS = {
     dialog.append(p);
     dialog.showModal();
   },
-  16586481: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  16610049: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var dialog_id = UTF8ToString($0);
     var text = UTF8ToString($1);
     var responseId = $2;
@@ -15697,7 +16566,7 @@ var ASM_CONSTS = {
     dialog.append(button);
     return true;
   },
-  16587490: $0 => {
+  16611058: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -15705,7 +16574,7 @@ var ASM_CONSTS = {
     }
     return dialog.open;
   },
-  16587628: $0 => {
+  16611196: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -15717,17 +16586,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16587810: ($0, $1) => {
+  16611378: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   },
-  16587867: $0 => {
+  16611435: ($0, $1) => {
+    var title = UTF8ToString($0);
+    var message = UTF8ToString($1);
+    return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
+  },
+  16611569: ($0, $1) => {
+    var title = UTF8ToString($0);
+    var message = UTF8ToString($1);
+    alert(title ? title + "\n\n" + message : message);
+  },
+  16611686: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"] || !gamepad["vibrationActuator"]["effects"] || !gamepad["vibrationActuator"]["effects"]["includes"]("trigger-rumble")) {
       return false;
     }
     return true;
   },
-  16588113: $0 => {
+  16611932: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -15743,7 +16622,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16588578: $0 => {
+  16612397: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -15759,14 +16638,14 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16589050: $0 => {
+  16612869: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
     }
     return gamepad["id"]["toLowerCase"]()["indexOf"]("xinput") >= 0;
   },
-  16589193: () => {
+  16613012: () => {
     const os = ([ "Android", "Linux", "iPhone", "Macintosh", "Windows" ]);
     const ua = navigator["userAgent"];
     for (let i = 0; i < os.length; i++) {
@@ -15776,7 +16655,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16589403: ($0, $1, $2) => {
+  16613222: ($0, $1, $2) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       stringToUTF8("\0", $1, $2);
@@ -15798,14 +16677,14 @@ var ASM_CONSTS = {
     }
     stringToUTF8(output.trim(), $1, $2);
   },
-  16590081: $0 => {
+  16613900: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"]) {
       return false;
     }
     return true;
   },
-  16590209: ($0, $1, $2, $3, $4) => {
+  16614028: ($0, $1, $2, $3, $4) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return false;
@@ -15820,14 +16699,14 @@ var ASM_CONSTS = {
     });
     return true;
   },
-  16590522: $0 => {
+  16614341: $0 => {
     window.open(UTF8ToString($0), "_blank");
   },
-  16590562: () => {
+  16614381: () => {
     debugger;
   },
-  16590576: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
-  16590633: ($0, $1, $2, $3, $4) => {
+  16614395: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
+  16614452: ($0, $1, $2, $3, $4) => {
     var SDL3 = Module["SDL3"];
     var callback = $0;
     var userdata = $1;
@@ -15920,7 +16799,7 @@ var ASM_CONSTS = {
     };
     input.click();
   },
-  16593213: ($0, $1) => {
+  16617032: ($0, $1) => {
     var buf = $0;
     var buflen = $1;
     var list = undefined;
@@ -15954,7 +16833,7 @@ var ASM_CONSTS = {
       setValue(buf + i, str.charCodeAt(i), "i8");
     }
   },
-  16593921: ($0, $1, $2, $3, $4, $5) => {
+  16617740: ($0, $1, $2, $3, $4, $5) => {
     if (typeof window === "undefined" || (window.AudioContext || window.webkitAudioContext) === undefined) {
       return 0;
     }
@@ -16029,7 +16908,7 @@ var ASM_CONSTS = {
     window.miniaudio.referenceCount += 1;
     return 1;
   },
-  16596201: () => {
+  16620020: () => {
     if (typeof (window.miniaudio) !== "undefined") {
       window.miniaudio.referenceCount -= 1;
       if (window.miniaudio.referenceCount === 0) {
@@ -16040,7 +16919,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  16596505: () => {
+  16620324: () => {
     try {
       var temp = new (window.AudioContext || window.webkitAudioContext);
       var sampleRate = temp.sampleRate;
@@ -16050,27 +16929,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16596676: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
-  16596780: $0 => {
+  16620495: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
+  16620599: $0 => {
     try {
       return _ma_webaudio_create_audio_context_emscripten($0);
     } catch (error) {
       return 0;
     }
   },
-  16596877: $0 => emscriptenGetAudioObject($0).sampleRate,
-  16596929: ($0, $1) => window.miniaudio.track_device({
+  16620696: $0 => emscriptenGetAudioObject($0).sampleRate,
+  16620748: ($0, $1) => window.miniaudio.track_device({
     webaudio: emscriptenGetAudioObject($0),
     state: 1,
     pDevice: $1
   }),
-  16597038: $0 => {
+  16620857: $0 => {
     var audioContext = emscriptenGetAudioObject($0);
     Promise.resolve().then(function() {
       return audioContext.close();
     }).catch(function() {});
   },
-  16597181: ($0, $1, $2, $3) => {
+  16621e3: ($0, $1, $2, $3) => {
     try {
       _ma_webaudio_create_worklet_processor_emscripten($0, $1, $2, $3);
       return 1;
@@ -16078,14 +16957,14 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16597297: ($0, $1, $2, $3, $4) => {
+  16621116: ($0, $1, $2, $3, $4) => {
     try {
       return _ma_webaudio_create_worklet_node_emscripten($0, $1, $2, $3, $4);
     } catch (error) {
       return 0;
     }
   },
-  16597409: ($0, $1, $2, $3, $4) => {
+  16621228: ($0, $1, $2, $3, $4) => {
     var getMediaResult = 0;
     var device = window.miniaudio.get_device_by_index($3);
     var audioWorklet = emscriptenGetAudioObject($0);
@@ -16151,7 +17030,7 @@ var ASM_CONSTS = {
     }
     return getMediaResult;
   },
-  16599257: ($0, $1) => {
+  16623076: ($0, $1) => {
     var audioWorklet = emscriptenGetAudioObject($0);
     var audioContext = emscriptenGetAudioObject($1);
     try {
@@ -16161,7 +17040,7 @@ var ASM_CONSTS = {
       return -1;
     }
   },
-  16599454: $0 => {
+  16623273: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.closed = true;
     device.pDevice = undefined;
@@ -16181,28 +17060,28 @@ var ASM_CONSTS = {
       device.stream = undefined;
     }
   },
-  16599946: $0 => {
+  16623765: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.close().catch(function() {});
     device.webaudio = undefined;
   },
-  16600080: $0 => {
+  16623899: $0 => {
     window.miniaudio.untrack_device_by_index($0);
   },
-  16600130: $0 => {
+  16623949: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.resume();
     device.state = window.miniaudio.device_status.started;
   },
-  16600270: $0 => {
+  16624089: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.suspend();
     device.state = window.miniaudio.device_status.stopped;
   }
 };
 
-function hxvlc_web_create() {
-  var videos = Module.hxvlcVideos || (Module.hxvlcVideos = [ null ]);
+function hxemvideo_create() {
+  var videos = Module.hxemvideoVideos || (Module.hxemvideoVideos = [ null ]);
   var video = document.createElement("video");
   video.playsInline = true;
   video.preload = "auto";
@@ -16214,7 +17093,10 @@ function hxvlc_web_create() {
     canvas: null,
     context: null,
     started: false,
-    stopped: false
+    stopped: false,
+    copying: false,
+    ready: null,
+    spare: null
   };
   var push = function(code) {
     entry.events.push(code);
@@ -16254,8 +17136,8 @@ function hxvlc_web_create() {
   return videos.length - 1;
 }
 
-function hxvlc_web_set_source(id, url, path, data, length) {
-  var entry = Module.hxvlcVideos[id];
+function hxemvideo_set_source(id, url, path, data, length) {
+  var entry = Module.hxemvideoVideos[id];
   if (entry.url) URL.revokeObjectURL(entry.url);
   entry.url = null;
   if (url) {
@@ -16268,27 +17150,75 @@ function hxvlc_web_set_source(id, url, path, data, length) {
   entry.video.load();
 }
 
-function hxvlc_web_event(id) {
-  var entry = Module.hxvlcVideos[id];
+function hxemvideo_event(id) {
+  var entry = Module.hxemvideoVideos[id];
   return entry.events.length > 0 ? entry.events.shift() : 0;
 }
 
-function hxvlc_web_width(id) {
-  return Module.hxvlcVideos[id].video.videoWidth;
+function hxemvideo_width(id) {
+  return Module.hxemvideoVideos[id].video.videoWidth;
 }
 
-function hxvlc_web_height(id) {
-  return Module.hxvlcVideos[id].video.videoHeight;
+function hxemvideo_height(id) {
+  return Module.hxemvideoVideos[id].video.videoHeight;
 }
 
-function hxvlc_web_frame(id, pixels, width, height) {
-  var entry = Module.hxvlcVideos[id];
+function hxemvideo_gpu() {
+  return Module.preinitializedWebGPUDevice ? 1 : 0;
+}
+
+function hxemvideo_frame(id, pixels, width, height) {
+  var entry = Module.hxemvideoVideos[id];
   var video = entry.video;
   if (!entry.started) return 0;
   if (video.readyState < 2) return 0;
+  var size = width * height * 4;
+  var copied = 0;
+  if (entry.ready) {
+    if (entry.ready.length == size) {
+      (growMemViews(), HEAPU8).set(entry.ready, pixels >>> 0);
+      copied = 1;
+    }
+    entry.spare = entry.ready;
+    entry.ready = null;
+  }
   if (video.requestVideoFrameCallback) {
-    if (!entry.frame) return 0;
+    if (!entry.frame) return copied;
     entry.frame = false;
+  }
+  if (entry.async === undefined) entry.async = typeof VideoFrame != "undefined" && typeof createImageBitmap != "undefined";
+  if (entry.async) {
+    if (entry.copying) {
+      entry.frame = true;
+      return copied;
+    }
+    entry.copying = true;
+    createImageBitmap(video, {
+      resizeWidth: width,
+      resizeHeight: height
+    }).then(function(bitmap) {
+      var frame = new VideoFrame(bitmap, {
+        timestamp: 0
+      });
+      bitmap.close();
+      var buffer = entry.spare && entry.spare.length == size ? entry.spare : new Uint8Array(size);
+      entry.spare = null;
+      return frame.copyTo(buffer, {
+        format: "RGBA"
+      }).then(function() {
+        frame.close();
+        entry.ready = buffer;
+      }, function(error) {
+        frame.close();
+        throw error;
+      });
+    }).catch(function() {
+      entry.async = false;
+      entry.frame = true;
+    }).finally(function() {
+      entry.copying = false;
+    });
+    return copied;
   }
   if (!entry.canvas || entry.canvas.width != width || entry.canvas.height != height) {
     entry.canvas = new OffscreenCanvas(width, height);
@@ -16301,8 +17231,41 @@ function hxvlc_web_frame(id, pixels, width, height) {
   return 1;
 }
 
-function hxvlc_web_play(id) {
-  var entry = Module.hxvlcVideos[id];
+function hxemvideo_frame_gpu(id, texture, width, height) {
+  var entry = Module.hxemvideoVideos[id];
+  var video = entry.video;
+  var device = Module.preinitializedWebGPUDevice;
+  if (!texture || !device || entry.gpu === false || video.videoWidth != width || video.videoHeight != height) return -1;
+  if (!entry.started || video.readyState < 2) return 0;
+  if (video.requestVideoFrameCallback) {
+    if (!entry.frame) return 0;
+    entry.frame = false;
+  }
+  device.pushErrorScope("validation");
+  try {
+    device.queue.copyExternalImageToTexture({
+      source: video
+    }, {
+      texture: WebGPU.getJsObject(texture)
+    }, [ width, height ]);
+  } catch (error) {
+    entry.gpu = false;
+  }
+  device.popErrorScope().then(function(error) {
+    if (error) {
+      entry.gpu = false;
+      entry.frame = true;
+    }
+  });
+  if (entry.gpu === false) {
+    entry.frame = true;
+    return -1;
+  }
+  return 1;
+}
+
+function hxemvideo_play(id) {
+  var entry = Module.hxemvideoVideos[id];
   entry.stopping = false;
   entry.started = true;
   entry.stopped = false;
@@ -16313,12 +17276,12 @@ function hxvlc_web_play(id) {
   });
 }
 
-function hxvlc_web_pause(id) {
-  Module.hxvlcVideos[id].video.pause();
+function hxemvideo_pause(id) {
+  Module.hxemvideoVideos[id].video.pause();
 }
 
-function hxvlc_web_resume(id) {
-  var entry = Module.hxvlcVideos[id];
+function hxemvideo_resume(id) {
+  var entry = Module.hxemvideoVideos[id];
   if (!entry.started || entry.stopped || entry.video.ended || !entry.video.paused) return;
   entry.stopping = false;
   var promise = entry.video.play();
@@ -16327,17 +17290,18 @@ function hxvlc_web_resume(id) {
   });
 }
 
-function hxvlc_web_stop(id) {
-  var entry = Module.hxvlcVideos[id];
+function hxemvideo_stop(id) {
+  var entry = Module.hxemvideoVideos[id];
   entry.stopping = true;
   entry.stopped = true;
+  entry.ready = null;
   entry.video.pause();
   if (entry.video.readyState > 0) entry.video.currentTime = 0;
   entry.events.push(3);
 }
 
-function hxvlc_web_get(id, what) {
-  var video = Module.hxvlcVideos[id].video;
+function hxemvideo_get(id, what) {
+  var video = Module.hxemvideoVideos[id].video;
   switch (what) {
    case 0:
     return video.currentTime * 1e3;
@@ -16357,8 +17321,8 @@ function hxvlc_web_get(id, what) {
   return 0;
 }
 
-function hxvlc_web_set(id, what, value) {
-  var video = Module.hxvlcVideos[id].video;
+function hxemvideo_set(id, what, value) {
+  var video = Module.hxemvideoVideos[id].video;
   switch (what) {
    case 0:
     if (video.readyState > 0) video.currentTime = value / 1e3;
@@ -16371,16 +17335,20 @@ function hxvlc_web_set(id, what, value) {
    case 5:
     video.volume = Math.min(Math.max(value, 0), 1);
     break;
+
+   case 6:
+    video.loop = value != 0;
+    break;
   }
 }
 
-function hxvlc_web_dispose(id) {
-  var entry = Module.hxvlcVideos[id];
+function hxemvideo_dispose(id) {
+  var entry = Module.hxemvideoVideos[id];
   entry.video.pause();
   entry.video.removeAttribute("src");
   entry.video.load();
   if (entry.url) URL.revokeObjectURL(entry.url);
-  Module.hxvlcVideos[id] = null;
+  Module.hxemvideoVideos[id] = null;
 }
 
 function shadow_web_touch_detected() {
@@ -16432,7 +17400,7 @@ function hx_emscripten_exe_path() {
 }
 
 // Imports from the Wasm binary.
-var ___getTypeName, __embind_initialize_bindings, _main, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, _realloc, _malloc, _free, _emscripten_stack_get_current, _fileno, _wgpuDeviceAddRef, _htons, _ntohs, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, ___set_thread_state, _htonl, _emscripten_builtin_memalign, _memalign, ___trap, __emscripten_stack_restore, __emscripten_stack_alloc, __emscripten_wasm_worker_initialize, __indirect_function_table, wasmTable;
+var ___getTypeName, __embind_initialize_bindings, _main, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, _realloc, _malloc, _free, _pthread_self, _fileno, _wgpuDeviceAddRef, _htons, _ntohs, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, __emscripten_check_mailbox, _memalign, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __indirect_function_table, wasmTable;
 
 function assignWasmExports(wasmExports) {
   ___getTypeName = wasmExports["__getTypeName"];
@@ -16470,7 +17438,7 @@ function assignWasmExports(wasmExports) {
   _realloc = wasmExports["realloc"];
   _malloc = wasmExports["malloc"];
   _free = wasmExports["free"];
-  _emscripten_stack_get_current = wasmExports["emscripten_stack_get_current"];
+  _pthread_self = wasmExports["pthread_self"];
   _fileno = wasmExports["fileno"];
   _wgpuDeviceAddRef = wasmExports["wgpuDeviceAddRef"];
   _htons = wasmExports["htons"];
@@ -16507,13 +17475,24 @@ function assignWasmExports(wasmExports) {
   _emwgpuOnRequestDeviceCompleted = wasmExports["emwgpuOnRequestDeviceCompleted"];
   _emwgpuOnWorkDoneCompleted = wasmExports["emwgpuOnWorkDoneCompleted"];
   _emwgpuOnUncapturedError = wasmExports["emwgpuOnUncapturedError"];
-  ___set_thread_state = wasmExports["__set_thread_state"];
-  _htonl = wasmExports["htonl"];
+  __emscripten_tls_init = wasmExports["_emscripten_tls_init"];
   _emscripten_builtin_memalign = wasmExports["emscripten_builtin_memalign"];
+  __emscripten_run_callback_on_thread = wasmExports["_emscripten_run_callback_on_thread"];
+  __emscripten_thread_init = wasmExports["_emscripten_thread_init"];
+  ___set_thread_state = wasmExports["__set_thread_state"];
+  __emscripten_thread_crashed = wasmExports["_emscripten_thread_crashed"];
+  _htonl = wasmExports["htonl"];
+  __emscripten_run_js_on_main_thread_done = wasmExports["_emscripten_run_js_on_main_thread_done"];
+  __emscripten_run_js_on_main_thread = wasmExports["_emscripten_run_js_on_main_thread"];
+  __emscripten_thread_free_data = wasmExports["_emscripten_thread_free_data"];
+  __emscripten_thread_exit = wasmExports["_emscripten_thread_exit"];
+  __emscripten_check_mailbox = wasmExports["_emscripten_check_mailbox"];
   _memalign = wasmExports["memalign"];
   ___trap = wasmExports["__trap"];
+  _emscripten_stack_set_limits = wasmExports["emscripten_stack_set_limits"];
   __emscripten_stack_restore = wasmExports["_emscripten_stack_restore"];
   __emscripten_stack_alloc = wasmExports["_emscripten_stack_alloc"];
+  _emscripten_stack_get_current = wasmExports["emscripten_stack_get_current"];
   __emscripten_wasm_worker_initialize = wasmExports["_emscripten_wasm_worker_initialize"];
   __indirect_function_table = wasmTable = wasmExports["__indirect_function_table"];
 }
@@ -16524,7 +17503,7 @@ function assignWasmImports() {
   wasmImports = {
     /** @export */ __assert_fail: ___assert_fail,
     /** @export */ __call_sighandler: ___call_sighandler,
-    /** @export */ __do_set_thread_state: ___do_set_thread_state,
+    /** @export */ __pthread_create_js: ___pthread_create_js,
     /** @export */ __syscall_accept4: ___syscall_accept4,
     /** @export */ __syscall_bind: ___syscall_bind,
     /** @export */ __syscall_chdir: ___syscall_chdir,
@@ -16570,8 +17549,14 @@ function assignWasmImports() {
     /** @export */ _emscripten_create_audio_worklet: __emscripten_create_audio_worklet,
     /** @export */ _emscripten_fetch_get_response_headers: __emscripten_fetch_get_response_headers,
     /** @export */ _emscripten_fetch_get_response_headers_length: __emscripten_fetch_get_response_headers_length,
+    /** @export */ _emscripten_init_main_thread_js: __emscripten_init_main_thread_js,
     /** @export */ _emscripten_log_formatted: __emscripten_log_formatted,
+    /** @export */ _emscripten_notify_mailbox_postmessage: __emscripten_notify_mailbox_postmessage,
+    /** @export */ _emscripten_receive_on_main_thread_js: __emscripten_receive_on_main_thread_js,
     /** @export */ _emscripten_runtime_keepalive_clear: __emscripten_runtime_keepalive_clear,
+    /** @export */ _emscripten_thread_cleanup: __emscripten_thread_cleanup,
+    /** @export */ _emscripten_thread_mailbox_await: __emscripten_thread_mailbox_await,
+    /** @export */ _emscripten_thread_set_strongref: __emscripten_thread_set_strongref,
     /** @export */ _gmtime_js: __gmtime_js,
     /** @export */ _localtime_js: __localtime_js,
     /** @export */ _mktime_js: __mktime_js,
@@ -16584,17 +17569,21 @@ function assignWasmImports() {
     /** @export */ emscripten_asm_const_int_sync_on_main_thread: _emscripten_asm_const_int_sync_on_main_thread,
     /** @export */ emscripten_asm_const_ptr_sync_on_main_thread: _emscripten_asm_const_ptr_sync_on_main_thread,
     /** @export */ emscripten_audio_context_quantum_size: _emscripten_audio_context_quantum_size,
-    /** @export */ emscripten_audio_worklet_post_function_vi: _emscripten_audio_worklet_post_function_vi,
+    /** @export */ emscripten_audio_worklet_post_function_vii: _emscripten_audio_worklet_post_function_vii,
     /** @export */ emscripten_cancel_main_loop: _emscripten_cancel_main_loop,
+    /** @export */ emscripten_check_blocking_allowed: _emscripten_check_blocking_allowed,
     /** @export */ emscripten_create_audio_context: _emscripten_create_audio_context,
     /** @export */ emscripten_create_wasm_audio_worklet_node: _emscripten_create_wasm_audio_worklet_node,
     /** @export */ emscripten_create_wasm_audio_worklet_processor_async: _emscripten_create_wasm_audio_worklet_processor_async,
+    /** @export */ emscripten_current_thread_is_audio_worklet: _emscripten_current_thread_is_audio_worklet,
     /** @export */ emscripten_date_now: _emscripten_date_now,
     /** @export */ emscripten_destroy_audio_context: _emscripten_destroy_audio_context,
     /** @export */ emscripten_destroy_web_audio_node: _emscripten_destroy_web_audio_node,
     /** @export */ emscripten_exit_fullscreen: _emscripten_exit_fullscreen,
     /** @export */ emscripten_exit_pointerlock: _emscripten_exit_pointerlock,
+    /** @export */ emscripten_exit_with_live_runtime: _emscripten_exit_with_live_runtime,
     /** @export */ emscripten_fetch_free: _emscripten_fetch_free,
+    /** @export */ emscripten_get_battery_status: _emscripten_get_battery_status,
     /** @export */ emscripten_get_device_pixel_ratio: _emscripten_get_device_pixel_ratio,
     /** @export */ emscripten_get_element_css_size: _emscripten_get_element_css_size,
     /** @export */ emscripten_get_fullscreen_status: _emscripten_get_fullscreen_status,
@@ -17026,22 +18015,25 @@ function assignWasmImports() {
     /** @export */ glUniformMatrix3fv: _glUniformMatrix3fv,
     /** @export */ glUniformMatrix4fv: _glUniformMatrix4fv,
     /** @export */ glUseProgram: _glUseProgram,
+    /** @export */ glVertexAttrib4f: _glVertexAttrib4f,
     /** @export */ glVertexAttribPointer: _glVertexAttribPointer,
     /** @export */ glViewport: _glViewport,
     /** @export */ hx_emscripten_exe_path,
-    /** @export */ hxvlc_web_create,
-    /** @export */ hxvlc_web_dispose,
-    /** @export */ hxvlc_web_event,
-    /** @export */ hxvlc_web_frame,
-    /** @export */ hxvlc_web_get,
-    /** @export */ hxvlc_web_height,
-    /** @export */ hxvlc_web_pause,
-    /** @export */ hxvlc_web_play,
-    /** @export */ hxvlc_web_resume,
-    /** @export */ hxvlc_web_set,
-    /** @export */ hxvlc_web_set_source,
-    /** @export */ hxvlc_web_stop,
-    /** @export */ hxvlc_web_width,
+    /** @export */ hxemvideo_create,
+    /** @export */ hxemvideo_dispose,
+    /** @export */ hxemvideo_event,
+    /** @export */ hxemvideo_frame,
+    /** @export */ hxemvideo_frame_gpu,
+    /** @export */ hxemvideo_get,
+    /** @export */ hxemvideo_gpu,
+    /** @export */ hxemvideo_height,
+    /** @export */ hxemvideo_pause,
+    /** @export */ hxemvideo_play,
+    /** @export */ hxemvideo_resume,
+    /** @export */ hxemvideo_set,
+    /** @export */ hxemvideo_set_source,
+    /** @export */ hxemvideo_stop,
+    /** @export */ hxemvideo_width,
     /** @export */ memory: wasmMemory,
     /** @export */ proc_exit: _proc_exit,
     /** @export */ se_fetch_sync,
@@ -17114,16 +18106,128 @@ function applySignatureConversions(wasmExports) {
   wasmExports["__getTypeName"] = makeWrapper_pp(origExports["__getTypeName"]);
   wasmExports["realloc"] = makeWrapper_ppp(origExports["realloc"]);
   wasmExports["malloc"] = makeWrapper_pp(origExports["malloc"]);
-  wasmExports["emscripten_stack_get_current"] = makeWrapper_p(origExports["emscripten_stack_get_current"]);
+  wasmExports["pthread_self"] = makeWrapper_p(origExports["pthread_self"]);
+  wasmExports["_emscripten_tls_init"] = makeWrapper_p(origExports["_emscripten_tls_init"]);
   wasmExports["emscripten_builtin_memalign"] = makeWrapper_ppp(origExports["emscripten_builtin_memalign"]);
   wasmExports["memalign"] = makeWrapper_ppp(origExports["memalign"]);
   wasmExports["_emscripten_stack_alloc"] = makeWrapper_pp(origExports["_emscripten_stack_alloc"]);
+  wasmExports["emscripten_stack_get_current"] = makeWrapper_p(origExports["emscripten_stack_get_current"]);
   Object.setPrototypeOf(wasmExports, origExports);
   return wasmExports;
 }
 
 // include: postamble.js
 // === Auto-generated postamble setup entry stuff ===
+// include: runtime_pthread.js
+// Pthread Web Worker handling code.
+// This code runs only on pthread web workers and handles pthread setup
+// and communication with the main thread via postMessage.
+var startWorker;
+
+if (ENVIRONMENT_IS_PTHREAD) {
+  // Thread-local guard variable for one-time init of the JS state
+  var initializedJS = false;
+  // Turn unhandled rejected promises into errors so that the main thread will be
+  // notified about them.
+  self.onunhandledrejection = e => {
+    throw e.reason || e;
+  };
+  function handleMessage(e) {
+    try {
+      var msgData = e.data;
+      //dbg('msgData: ' + Object.keys(msgData));
+      var cmd = msgData.cmd;
+      if (cmd == CMD_LOAD) {
+        // Preload command that is called once per worker to parse and load the Emscripten code.
+        // Until we initialize the runtime, queue up any further incoming messages.
+        let messageQueue = [];
+        self.onmessage = e => messageQueue.push(e);
+        // And add a callback for when the runtime is initialized.
+        startWorker = () => {
+          // Notify the main thread that this thread has loaded.
+          postMessage({
+            cmd: CMD_LOADED
+          });
+          // Process any messages that were queued before the thread was ready.
+          for (let msg of messageQueue) {
+            handleMessage(msg);
+          }
+          // Restore the real message handler.
+          self.onmessage = handleMessage;
+        };
+        // Use `const` here to ensure that the variable is scoped only to
+        // that iteration, allowing safe reference from a closure.
+        for (const handler of msgData.handlers) {
+          // If the main module has a handler for a certain event, but no
+          // handler exists on the pthread worker, then proxy that handler
+          // back to the main thread.
+          if (!Module[handler] || Module[handler].proxy) {
+            Module[handler] = (...args) => {
+              postMessage({
+                cmd: CMD_CALL_HANDLER,
+                handler,
+                args
+              });
+            };
+            // Rebind the out / err handlers if needed
+            if (handler == "print") out = Module[handler];
+            if (handler == "printErr") err = Module[handler];
+          }
+        }
+        wasmMemory = msgData.wasmMemory;
+        updateMemoryViews();
+        wasmModule = msgData.wasmModule;
+        createWasm();
+        run();
+        startWorker();
+      } else if (cmd == CMD_RUN) {
+        // Call inside JS module to set up the stack frame for this pthread in JS module scope.
+        // This needs to be the first thing that we do, as we cannot call to any C/C++ functions
+        // until the thread stack is initialized.
+        establishStackSpace(msgData.pthread_ptr);
+        // Pass the thread address to wasm to store it for fast access.
+        __emscripten_thread_init(msgData.pthread_ptr, /*is_main=*/ 0, /*is_runtime=*/ 0, /*can_block=*/ 1, 0, 0);
+        PThread.threadInitTLS();
+        // Await mailbox notifications with `Atomics.waitAsync` so we can start
+        // using the fast `Atomics.notify` notification path.
+        __emscripten_thread_mailbox_await(msgData.pthread_ptr);
+        if (!initializedJS) {
+          // Embind must initialize itself on all threads, as it generates support JS.
+          // We only do this once per worker since they get reused
+          __embind_initialize_bindings();
+          initializedJS = true;
+        }
+        try {
+          invokeEntryPoint(msgData.start_routine, msgData.arg);
+        } catch (ex) {
+          if (ex != "unwind") {
+            // The pthread "crashed".  Do not call `_emscripten_thread_exit` (which
+            // would make this thread joinable).  Instead, re-throw the exception
+            // and let the top level handler propagate it back to the main thread.
+            throw ex;
+          }
+        }
+      } else if (cmd == CMD_CHECK_MAILBOX) {
+        if (initializedJS) {
+          checkMailbox();
+        }
+      } else if (cmd) {
+        // The received message looks like something that should be handled by this message
+        // handler, (since there is a cmd field present), but is not one of the
+        // recognized commands:
+        err(`worker: received unknown command ${cmd}`);
+        err(msgData);
+      }
+    } catch (ex) {
+      if (runtimeInitialized) __emscripten_thread_crashed();
+      throw ex;
+    }
+  }
+  self.onmessage = handleMessage;
+}
+
+// ENVIRONMENT_IS_PTHREAD
+// end include: runtime_pthread.js
 function callMain(args = []) {
   var entryFunction = _main;
   args.unshift(thisProgram);
@@ -17146,7 +18250,7 @@ function callMain(args = []) {
 }
 
 async function run(args = programArgs) {
-  if ((ENVIRONMENT_IS_WASM_WORKER)) {
+  if ((ENVIRONMENT_IS_PTHREAD || ENVIRONMENT_IS_WASM_WORKER)) {
     initRuntime();
     return;
   }
@@ -17173,7 +18277,7 @@ async function run(args = programArgs) {
 
 var wasmExports;
 
-if ((!(ENVIRONMENT_IS_WASM_WORKER))) {
+if ((!(ENVIRONMENT_IS_PTHREAD || ENVIRONMENT_IS_WASM_WORKER))) {
   // Call createWasm on startup if we are the main thread.
   // Worker threads call this once they receive the module via postMessage
   // With async instantation wasmExports is assigned asynchronously when the
