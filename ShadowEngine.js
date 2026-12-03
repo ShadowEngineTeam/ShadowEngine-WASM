@@ -1453,7 +1453,7 @@ var UTF8ToString_cache = {};
   ptr >>>= 0;
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 8243760;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 7908600;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -6816,7 +6816,7 @@ var AsciiToString_cache = {};
 var AsciiToString = ptr => {
   ptr >>>= 0;
   var origPtr = ptr;
-  var useCache = ptr >= 1024 && ptr < 8243760;
+  var useCache = ptr >= 1024 && ptr < 7908600;
   if (useCache) {
     var rtn = AsciiToString_cache[origPtr];
     if (rtn != null) {
@@ -14811,6 +14811,12 @@ function _getnameinfo(sa, salen, node, nodelen, serv, servlen, flags) {
   return write(null);
 }
 
+function _random_get(buffer, size) {
+  buffer >>>= 0;
+  size >>>= 0;
+  return randomFill((growMemViews(), HEAPU8).subarray(buffer >>> 0, buffer + size >>> 0));
+}
+
 var emwgpuStringToInt_FeatureName = {
   "core-features-and-limits": 1,
   "depth-clip-control": 2,
@@ -15653,6 +15659,12 @@ var writeArrayToMemory = (array, buffer) => {
   (growMemViews(), HEAP8).set(array, buffer >>> 0);
 };
 
+function ptrToString(ptr) {
+  // Convert to 32-bit unsigned value
+  ptr >>>= 0;
+  return "0x" + ptr.toString(16).padStart(8, "0");
+}
+
 /**
    * @param {number} ptr
    * @param {number} value
@@ -16035,7 +16047,7 @@ Module["FS_createLazyFile"] = FS_createLazyFile;
 var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, ___syscall_accept4, ___syscall_bind, ___syscall_chdir, ___syscall_connect, ___syscall_dup3, ___syscall_fcntl64, ___syscall_fstat64, ___syscall_getcwd, ___syscall_getdents64, ___syscall_getpeername, ___syscall_getsockname, ___syscall_getsockopt, ___syscall_ioctl, ___syscall_listen, ___syscall_lstat64, ___syscall_mkdirat, ___syscall_newfstatat, ___syscall_openat, ___syscall_pipe2, ___syscall_poll, ___syscall_poll_nonblocking, ___syscall_readlinkat, ___syscall_recvfrom, ___syscall_renameat, ___syscall_rmdir, ___syscall_sendto, ___syscall_setsockopt, ___syscall_shutdown, ___syscall_socket, ___syscall_stat64, ___syscall_unlinkat, __mmap_js, __munmap_js, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data_from_FILE, _emscripten_get_screen_size, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _environ_get, _environ_sizes_get, _fd_close, _fd_fdstat_get, _fd_read, _fd_seek, _fd_write, _getaddrinfo, _getnameinfo ];
 
 var ASM_CONSTS = {
-  16595768: $0 => {
+  16178876: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -16043,7 +16055,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  16595983: () => {
+  16179091: () => {
     if (typeof (Module["SDL3"]) === "undefined") {
       Module["SDL3"] = {};
     }
@@ -16059,7 +16071,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16596297: ($0, $1, $2, $3) => {
+  16179405: ($0, $1, $2, $3) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -16090,7 +16102,7 @@ var ASM_CONSTS = {
     SDL3.ctx.putImageData(SDL3.image, 0, 0);
     return true;
   },
-  16597046: () => {
+  16180154: () => {
     var SDL3 = Module["SDL3"];
     SDL3["mouse_x"] = 0;
     SDL3["mouse_y"] = 0;
@@ -16116,7 +16128,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  16597734: ($0, $1, $2, $3, $4) => {
+  16180842: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -16137,20 +16149,20 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  16598392: $0 => {
+  16181500: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  16598475: () => {
+  16181583: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  16598544: () => Module["SDL3"]["mouse_x"],
-  16598582: () => Module["SDL3"]["mouse_y"],
-  16598620: $0 => Module["SDL3"]["mouse_buttons"][$0],
-  16598668: $0 => {
+  16181652: () => Module["SDL3"]["mouse_x"],
+  16181690: () => Module["SDL3"]["mouse_y"],
+  16181728: $0 => Module["SDL3"]["mouse_buttons"][$0],
+  16181776: $0 => {
     var data = $0;
     if (document.sdlEventHandlerLockKeysCheck) {
       document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
@@ -16162,10 +16174,10 @@ var ASM_CONSTS = {
     };
     document.addEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16599222: () => {
+  16182330: () => {
     document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16599306: $0 => {
+  16182414: $0 => {
     var target = document;
     if (target) {
       target.sdlEventHandlerMouseButtonUpGlobal = function(event) {
@@ -16179,7 +16191,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
     }
   },
-  16599667: $0 => {
+  16182775: $0 => {
     var SDL3 = Module["SDL3"];
     if (SDL3.makePointerEventCStruct === undefined) {
       SDL3.makePointerEventCStruct = function(left, top, event) {
@@ -16217,7 +16229,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16600659: $0 => {
+  16183767: $0 => {
     var id = UTF8ToString($0);
     try {
       var canvas = document.querySelector(id);
@@ -16227,23 +16239,23 @@ var ASM_CONSTS = {
     } catch (e) {}
     return false;
   },
-  16600825: () => document.hasFocus(),
-  16600857: () => {
+  16183933: () => document.hasFocus(),
+  16183965: () => {
     var target = document;
     if (target) {
       target.removeEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
       target.sdlEventHandlerMouseButtonUpGlobal = undefined;
     }
   },
-  16601039: () => document.body.clientWidth,
-  16601077: () => document.body.clientHeight,
-  16601116: () => window.innerWidth,
-  16601146: () => window.innerHeight,
-  16601177: () => window.outerWidth,
-  16601207: () => window.outerHeight,
-  16601238: () => window.pageXOffset,
-  16601269: () => window.pageYOffset,
-  16601300: ($0, $1) => {
+  16184147: () => document.body.clientWidth,
+  16184185: () => document.body.clientHeight,
+  16184224: () => window.innerWidth,
+  16184254: () => window.innerHeight,
+  16184285: () => window.outerWidth,
+  16184315: () => window.outerHeight,
+  16184346: () => window.pageXOffset,
+  16184377: () => window.pageYOffset,
+  16184408: ($0, $1) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -16281,7 +16293,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerPointerGeneric);
     }
   },
-  16602688: ($0, $1, $2) => {
+  16185796: ($0, $1, $2) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var data = $0;
@@ -16361,7 +16373,7 @@ var ASM_CONSTS = {
       target.addEventListener("dragleave", SDL3.eventHandlerDropDragend);
     }
   },
-  16605055: $0 => {
+  16188163: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -16389,7 +16401,7 @@ var ASM_CONSTS = {
       SDL3.eventHandlerDropDragend = undefined;
     }
   },
-  16605885: $0 => {
+  16188993: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       target.removeEventListener("pointerenter", target.sdlEventHandlerPointerEnter);
@@ -16404,7 +16416,7 @@ var ASM_CONSTS = {
       target.sdlEventHandlerPointerGeneric = undefined;
     }
   },
-  16606619: () => {
+  16189727: () => {
     if (!window.matchMedia) {
       return -1;
     }
@@ -16416,7 +16428,7 @@ var ASM_CONSTS = {
     }
     return -1;
   },
-  16606828: () => {
+  16189936: () => {
     if (typeof (Module["SDL3"]) !== "undefined") {
       var SDL3 = Module["SDL3"];
       SDL3.themeChangedMatchMedia.removeEventListener("change", SDL3.eventHandlerThemeChanged);
@@ -16424,14 +16436,14 @@ var ASM_CONSTS = {
       SDL3.eventHandlerThemeChanged = undefined;
     }
   },
-  16607081: () => window.innerWidth,
-  16607111: () => window.innerHeight,
-  16607142: $0 => {
+  16190189: () => window.innerWidth,
+  16190219: () => window.innerHeight,
+  16190250: $0 => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {
       _requestFullscreenThroughSDL($0);
     };
   },
-  16607251: ($0, $1) => {
+  16190359: ($0, $1) => {
     var ptr = Number($0);
     var len = Number($1);
     var pngData = (growMemViews(), HEAPU8).buffer instanceof ArrayBuffer ? (growMemViews(), 
@@ -16452,12 +16464,12 @@ var ASM_CONSTS = {
     }
     link.href = url;
   },
-  16607794: () => {
+  16190902: () => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {};
   },
-  16607868: () => window.innerWidth,
-  16607898: () => window.innerHeight,
-  16607929: $0 => {
+  16190976: () => window.innerWidth,
+  16191006: () => window.innerHeight,
+  16191037: $0 => {
     var canvas = document.querySelector(UTF8ToString($0));
     canvas.SDL3_original_position = canvas.style.position;
     canvas.SDL3_original_top = canvas.style.top;
@@ -16478,7 +16490,7 @@ var ASM_CONSTS = {
     canvas.style.top = "0";
     canvas.style.left = "0";
   },
-  16608627: () => {
+  16191735: () => {
     var div = document.getElementById("SDL3_fill_document_background_elements");
     if (div) {
       if (div.SDL3_canvas_nextsib) {
@@ -16495,7 +16507,7 @@ var ASM_CONSTS = {
       div.remove();
     }
   },
-  16609186: () => {
+  16192294: () => {
     if (window.matchMedia) {
       var SDL3 = Module["SDL3"];
       SDL3.eventHandlerThemeChanged = function(event) {
@@ -16505,7 +16517,7 @@ var ASM_CONSTS = {
       SDL3.themeChangedMatchMedia.addEventListener("change", SDL3.eventHandlerThemeChanged);
     }
   },
-  16609508: ($0, $1, $2, $3, $4) => {
+  16192616: ($0, $1, $2, $3, $4) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     var background = UTF8ToString($2);
@@ -16525,7 +16537,7 @@ var ASM_CONSTS = {
     dialog.append(p);
     dialog.showModal();
   },
-  16610049: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  16193157: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var dialog_id = UTF8ToString($0);
     var text = UTF8ToString($1);
     var responseId = $2;
@@ -16566,7 +16578,7 @@ var ASM_CONSTS = {
     dialog.append(button);
     return true;
   },
-  16611058: $0 => {
+  16194166: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -16574,7 +16586,7 @@ var ASM_CONSTS = {
     }
     return dialog.open;
   },
-  16611196: $0 => {
+  16194304: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -16586,27 +16598,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16611378: ($0, $1) => {
+  16194486: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   },
-  16611435: ($0, $1) => {
+  16194543: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
   },
-  16611569: ($0, $1) => {
+  16194677: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     alert(title ? title + "\n\n" + message : message);
   },
-  16611686: $0 => {
+  16194794: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"] || !gamepad["vibrationActuator"]["effects"] || !gamepad["vibrationActuator"]["effects"]["includes"]("trigger-rumble")) {
       return false;
     }
     return true;
   },
-  16611932: $0 => {
+  16195040: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -16622,7 +16634,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16612397: $0 => {
+  16195505: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -16638,14 +16650,14 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16612869: $0 => {
+  16195977: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
     }
     return gamepad["id"]["toLowerCase"]()["indexOf"]("xinput") >= 0;
   },
-  16613012: () => {
+  16196120: () => {
     const os = ([ "Android", "Linux", "iPhone", "Macintosh", "Windows" ]);
     const ua = navigator["userAgent"];
     for (let i = 0; i < os.length; i++) {
@@ -16655,7 +16667,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16613222: ($0, $1, $2) => {
+  16196330: ($0, $1, $2) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       stringToUTF8("\0", $1, $2);
@@ -16677,14 +16689,14 @@ var ASM_CONSTS = {
     }
     stringToUTF8(output.trim(), $1, $2);
   },
-  16613900: $0 => {
+  16197008: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"]) {
       return false;
     }
     return true;
   },
-  16614028: ($0, $1, $2, $3, $4) => {
+  16197136: ($0, $1, $2, $3, $4) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return false;
@@ -16699,14 +16711,14 @@ var ASM_CONSTS = {
     });
     return true;
   },
-  16614341: $0 => {
+  16197449: $0 => {
     window.open(UTF8ToString($0), "_blank");
   },
-  16614381: () => {
+  16197489: () => {
     debugger;
   },
-  16614395: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
-  16614452: ($0, $1, $2, $3, $4) => {
+  16197503: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
+  16197560: ($0, $1, $2, $3, $4) => {
     var SDL3 = Module["SDL3"];
     var callback = $0;
     var userdata = $1;
@@ -16799,7 +16811,7 @@ var ASM_CONSTS = {
     };
     input.click();
   },
-  16617032: ($0, $1) => {
+  16200140: ($0, $1) => {
     var buf = $0;
     var buflen = $1;
     var list = undefined;
@@ -16833,7 +16845,7 @@ var ASM_CONSTS = {
       setValue(buf + i, str.charCodeAt(i), "i8");
     }
   },
-  16617740: ($0, $1, $2, $3, $4, $5) => {
+  16200848: ($0, $1, $2, $3, $4, $5) => {
     if (typeof window === "undefined" || (window.AudioContext || window.webkitAudioContext) === undefined) {
       return 0;
     }
@@ -16908,7 +16920,7 @@ var ASM_CONSTS = {
     window.miniaudio.referenceCount += 1;
     return 1;
   },
-  16620020: () => {
+  16203128: () => {
     if (typeof (window.miniaudio) !== "undefined") {
       window.miniaudio.referenceCount -= 1;
       if (window.miniaudio.referenceCount === 0) {
@@ -16919,7 +16931,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  16620324: () => {
+  16203432: () => {
     try {
       var temp = new (window.AudioContext || window.webkitAudioContext);
       var sampleRate = temp.sampleRate;
@@ -16929,27 +16941,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16620495: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
-  16620599: $0 => {
+  16203603: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
+  16203707: $0 => {
     try {
       return _ma_webaudio_create_audio_context_emscripten($0);
     } catch (error) {
       return 0;
     }
   },
-  16620696: $0 => emscriptenGetAudioObject($0).sampleRate,
-  16620748: ($0, $1) => window.miniaudio.track_device({
+  16203804: $0 => emscriptenGetAudioObject($0).sampleRate,
+  16203856: ($0, $1) => window.miniaudio.track_device({
     webaudio: emscriptenGetAudioObject($0),
     state: 1,
     pDevice: $1
   }),
-  16620857: $0 => {
+  16203965: $0 => {
     var audioContext = emscriptenGetAudioObject($0);
     Promise.resolve().then(function() {
       return audioContext.close();
     }).catch(function() {});
   },
-  16621e3: ($0, $1, $2, $3) => {
+  16204108: ($0, $1, $2, $3) => {
     try {
       _ma_webaudio_create_worklet_processor_emscripten($0, $1, $2, $3);
       return 1;
@@ -16957,14 +16969,14 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16621116: ($0, $1, $2, $3, $4) => {
+  16204224: ($0, $1, $2, $3, $4) => {
     try {
       return _ma_webaudio_create_worklet_node_emscripten($0, $1, $2, $3, $4);
     } catch (error) {
       return 0;
     }
   },
-  16621228: ($0, $1, $2, $3, $4) => {
+  16204336: ($0, $1, $2, $3, $4) => {
     var getMediaResult = 0;
     var device = window.miniaudio.get_device_by_index($3);
     var audioWorklet = emscriptenGetAudioObject($0);
@@ -17030,7 +17042,7 @@ var ASM_CONSTS = {
     }
     return getMediaResult;
   },
-  16623076: ($0, $1) => {
+  16206184: ($0, $1) => {
     var audioWorklet = emscriptenGetAudioObject($0);
     var audioContext = emscriptenGetAudioObject($1);
     try {
@@ -17040,7 +17052,7 @@ var ASM_CONSTS = {
       return -1;
     }
   },
-  16623273: $0 => {
+  16206381: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.closed = true;
     device.pDevice = undefined;
@@ -17060,20 +17072,20 @@ var ASM_CONSTS = {
       device.stream = undefined;
     }
   },
-  16623765: $0 => {
+  16206873: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.close().catch(function() {});
     device.webaudio = undefined;
   },
-  16623899: $0 => {
+  16207007: $0 => {
     window.miniaudio.untrack_device_by_index($0);
   },
-  16623949: $0 => {
+  16207057: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.resume();
     device.state = window.miniaudio.device_status.started;
   },
-  16624089: $0 => {
+  16207197: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.suspend();
     device.state = window.miniaudio.device_status.stopped;
@@ -17400,7 +17412,7 @@ function hx_emscripten_exe_path() {
 }
 
 // Imports from the Wasm binary.
-var ___getTypeName, __embind_initialize_bindings, _main, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, _realloc, _malloc, _free, _pthread_self, _fileno, _wgpuDeviceAddRef, _htons, _ntohs, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, __emscripten_check_mailbox, _memalign, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __indirect_function_table, wasmTable;
+var ___getTypeName, __embind_initialize_bindings, _main, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, __Znwm, __ZdlPvm, _realloc, __Znam, __ZdaPv, _malloc, _free, __ZdlPv, _pthread_self, _calloc, _fileno, _malloc_usable_size, _wgpuDeviceAddRef, __ZnwmSt11align_val_t, _htons, _ntohs, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, _emscripten_builtin_free, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, _emscripten_builtin_malloc, ___libc_free, ___libc_malloc, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, _strndup, __emscripten_check_mailbox, _memalign, __ZdaPvm, __ZnamSt11align_val_t, ___libc_calloc, ___libc_realloc, _emscripten_builtin_calloc, _emscripten_builtin_realloc, _free_aligned_sized, _free_sized, _malloc_size, _reallocf, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __indirect_function_table, wasmTable;
 
 function assignWasmExports(wasmExports) {
   ___getTypeName = wasmExports["__getTypeName"];
@@ -17435,12 +17447,20 @@ function assignWasmExports(wasmExports) {
   _SDL_free = Module["_SDL_free"] = wasmExports["SDL_free"];
   _Emscripten_SendSystemThemeChangedEvent = Module["_Emscripten_SendSystemThemeChangedEvent"] = wasmExports["Emscripten_SendSystemThemeChangedEvent"];
   _requestFullscreenThroughSDL = Module["_requestFullscreenThroughSDL"] = wasmExports["requestFullscreenThroughSDL"];
+  __Znwm = Module["__Znwm"] = wasmExports["_Znwm"];
+  __ZdlPvm = Module["__ZdlPvm"] = wasmExports["_ZdlPvm"];
   _realloc = wasmExports["realloc"];
+  __Znam = Module["__Znam"] = wasmExports["_Znam"];
+  __ZdaPv = Module["__ZdaPv"] = wasmExports["_ZdaPv"];
   _malloc = wasmExports["malloc"];
   _free = wasmExports["free"];
+  __ZdlPv = Module["__ZdlPv"] = wasmExports["_ZdlPv"];
   _pthread_self = wasmExports["pthread_self"];
+  _calloc = wasmExports["calloc"];
   _fileno = wasmExports["fileno"];
+  _malloc_usable_size = Module["_malloc_usable_size"] = wasmExports["malloc_usable_size"];
   _wgpuDeviceAddRef = wasmExports["wgpuDeviceAddRef"];
+  __ZnwmSt11align_val_t = Module["__ZnwmSt11align_val_t"] = wasmExports["_ZnwmSt11align_val_t"];
   _htons = wasmExports["htons"];
   _ntohs = wasmExports["ntohs"];
   _emwgpuCreateBindGroup = wasmExports["emwgpuCreateBindGroup"];
@@ -17475,9 +17495,13 @@ function assignWasmExports(wasmExports) {
   _emwgpuOnRequestDeviceCompleted = wasmExports["emwgpuOnRequestDeviceCompleted"];
   _emwgpuOnWorkDoneCompleted = wasmExports["emwgpuOnWorkDoneCompleted"];
   _emwgpuOnUncapturedError = wasmExports["emwgpuOnUncapturedError"];
+  _emscripten_builtin_free = Module["_emscripten_builtin_free"] = wasmExports["emscripten_builtin_free"];
   __emscripten_tls_init = wasmExports["_emscripten_tls_init"];
   _emscripten_builtin_memalign = wasmExports["emscripten_builtin_memalign"];
   __emscripten_run_callback_on_thread = wasmExports["_emscripten_run_callback_on_thread"];
+  _emscripten_builtin_malloc = Module["_emscripten_builtin_malloc"] = wasmExports["emscripten_builtin_malloc"];
+  ___libc_free = Module["___libc_free"] = wasmExports["__libc_free"];
+  ___libc_malloc = Module["___libc_malloc"] = wasmExports["__libc_malloc"];
   __emscripten_thread_init = wasmExports["_emscripten_thread_init"];
   ___set_thread_state = wasmExports["__set_thread_state"];
   __emscripten_thread_crashed = wasmExports["_emscripten_thread_crashed"];
@@ -17486,8 +17510,19 @@ function assignWasmExports(wasmExports) {
   __emscripten_run_js_on_main_thread = wasmExports["_emscripten_run_js_on_main_thread"];
   __emscripten_thread_free_data = wasmExports["_emscripten_thread_free_data"];
   __emscripten_thread_exit = wasmExports["_emscripten_thread_exit"];
+  _strndup = Module["_strndup"] = wasmExports["strndup"];
   __emscripten_check_mailbox = wasmExports["_emscripten_check_mailbox"];
   _memalign = wasmExports["memalign"];
+  __ZdaPvm = Module["__ZdaPvm"] = wasmExports["_ZdaPvm"];
+  __ZnamSt11align_val_t = Module["__ZnamSt11align_val_t"] = wasmExports["_ZnamSt11align_val_t"];
+  ___libc_calloc = Module["___libc_calloc"] = wasmExports["__libc_calloc"];
+  ___libc_realloc = Module["___libc_realloc"] = wasmExports["__libc_realloc"];
+  _emscripten_builtin_calloc = Module["_emscripten_builtin_calloc"] = wasmExports["emscripten_builtin_calloc"];
+  _emscripten_builtin_realloc = Module["_emscripten_builtin_realloc"] = wasmExports["emscripten_builtin_realloc"];
+  _free_aligned_sized = Module["_free_aligned_sized"] = wasmExports["free_aligned_sized"];
+  _free_sized = Module["_free_sized"] = wasmExports["free_sized"];
+  _malloc_size = Module["_malloc_size"] = wasmExports["malloc_size"];
+  _reallocf = Module["_reallocf"] = wasmExports["reallocf"];
   ___trap = wasmExports["__trap"];
   _emscripten_stack_set_limits = wasmExports["emscripten_stack_set_limits"];
   __emscripten_stack_restore = wasmExports["_emscripten_stack_restore"];
@@ -18036,6 +18071,7 @@ function assignWasmImports() {
     /** @export */ hxemvideo_width,
     /** @export */ memory: wasmMemory,
     /** @export */ proc_exit: _proc_exit,
+    /** @export */ random_get: _random_get,
     /** @export */ se_fetch_sync,
     /** @export */ shadow_web_touch_detected,
     /** @export */ wgpuAdapterGetFeatures: _wgpuAdapterGetFeatures,
@@ -18107,9 +18143,18 @@ function applySignatureConversions(wasmExports) {
   wasmExports["realloc"] = makeWrapper_ppp(origExports["realloc"]);
   wasmExports["malloc"] = makeWrapper_pp(origExports["malloc"]);
   wasmExports["pthread_self"] = makeWrapper_p(origExports["pthread_self"]);
+  wasmExports["calloc"] = makeWrapper_ppp(origExports["calloc"]);
+  wasmExports["malloc_usable_size"] = makeWrapper_pp(origExports["malloc_usable_size"]);
   wasmExports["_emscripten_tls_init"] = makeWrapper_p(origExports["_emscripten_tls_init"]);
   wasmExports["emscripten_builtin_memalign"] = makeWrapper_ppp(origExports["emscripten_builtin_memalign"]);
+  wasmExports["emscripten_builtin_malloc"] = makeWrapper_pp(origExports["emscripten_builtin_malloc"]);
+  wasmExports["__libc_malloc"] = makeWrapper_pp(origExports["__libc_malloc"]);
+  wasmExports["strndup"] = makeWrapper_ppp(origExports["strndup"]);
   wasmExports["memalign"] = makeWrapper_ppp(origExports["memalign"]);
+  wasmExports["__libc_calloc"] = makeWrapper_ppp(origExports["__libc_calloc"]);
+  wasmExports["__libc_realloc"] = makeWrapper_ppp(origExports["__libc_realloc"]);
+  wasmExports["emscripten_builtin_calloc"] = makeWrapper_ppp(origExports["emscripten_builtin_calloc"]);
+  wasmExports["emscripten_builtin_realloc"] = makeWrapper_ppp(origExports["emscripten_builtin_realloc"]);
   wasmExports["_emscripten_stack_alloc"] = makeWrapper_pp(origExports["_emscripten_stack_alloc"]);
   wasmExports["emscripten_stack_get_current"] = makeWrapper_p(origExports["emscripten_stack_get_current"]);
   Object.setPrototypeOf(wasmExports, origExports);
