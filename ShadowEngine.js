@@ -633,15 +633,8 @@ function initRuntime() {
   runtimeInitialized = true;
   if (ENVIRONMENT_IS_WASM_WORKER) return _wasmWorkerInitializeRuntime();
   if (ENVIRONMENT_IS_PTHREAD) return;
-  // Begin ATINITS hooks
-  if (!Module["noFSInit"] && !FS.initialized) FS.init();
-  TTY.init();
-  SOCKFS.root = FS.mount(SOCKFS, {}, null);
-  PIPEFS.root = FS.mount(PIPEFS, {}, null);
-  // End ATINITS hooks
+  // No ATINITS hooks
   wasmExports["__wasm_call_ctors"]();
-  // Begin ATPOSTCTORS hooks
-  FS.ignorePermissions = false;
 }
 
 function postRun() {
@@ -1240,6 +1233,10 @@ var PThread = {
       // This is the way that we signal to the node worker that it is hosting
       // a pthread.
       "workerData": "em-pthread",
+      // In WasmFS, close() is not proxied to the main thread. Suppress
+      // warnings when a thread closes a file descriptor it didn't open.
+      // See: https://github.com/emscripten-core/emscripten/issues/24731
+      "trackUnmanagedFds": false,
       // This is the way that we signal to the Web Worker that it is hosting
       // a pthread.
       "name": "em-pthread"
@@ -1453,7 +1450,7 @@ var UTF8ToString_cache = {};
   ptr >>>= 0;
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 7929208;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 8023026;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -1527,230 +1524,7 @@ function ___pthread_create_js(pthread_ptr, attr, startRoutine, arg) {
   return spawnThread(threadParams);
 }
 
-const EBADF = 8;
-
-const EACCES = 2;
-
-const EBUSY = 10;
-
-const EEXIST = 20;
-
-const EFBIG = 22;
-
-const EINVAL = 28;
-
-const EIO = 29;
-
-const EISDIR = 31;
-
-const ELOOP = 32;
-
-const EMFILE = 33;
-
-const EMLINK = 34;
-
-const ENODEV = 43;
-
-const ENOENT = 44;
-
-const ENOMEM = 48;
-
-const ENOSYS = 52;
-
-const ENOTDIR = 54;
-
-const ENOTEMPTY = 55;
-
-const ENOTTY = 59;
-
-const EPERM = 63;
-
-const ESPIPE = 70;
-
-const EXDEV = 75;
-
-const FS_MAX_OPEN_FDS = 4096;
-
-var FS_createDataFile = (...args) => FS.createDataFile(...args);
-
-var preloadPlugins = [];
-
-var FS_handledByPreloadPlugin = async (byteArray, fullname) => {
-  // Ensure plugins are ready.
-  if (typeof Browser !== "undefined") Browser.init();
-  for (var plugin of preloadPlugins) {
-    if (plugin["canHandle"](fullname)) {
-      return plugin["handle"](byteArray, fullname);
-    }
-  }
-  // If no plugin handled this file then return the original/unmodified
-  // byteArray.
-  return byteArray;
-};
-
-var PATH = {
-  isAbs: path => path.charAt(0) === "/",
-  splitPath: filename => {
-    var splitPathRe = /^(\/?|)([\s\S]*?)((?:\.{1,2}|[^\/]+?|)(\.[^.\/]*|))(?:[\/]*)$/;
-    return splitPathRe.exec(filename).slice(1);
-  },
-  normalizeArray: (parts, allowAboveRoot) => {
-    // if the path tries to go above the root, `up` ends up > 0
-    var up = 0;
-    for (var i = parts.length - 1; i >= 0; i--) {
-      var last = parts[i];
-      if (last === ".") {
-        parts.splice(i, 1);
-      } else if (last === "..") {
-        parts.splice(i, 1);
-        up++;
-      } else if (up) {
-        parts.splice(i, 1);
-        up--;
-      }
-    }
-    // if the path is allowed to go above the root, restore leading ..s
-    if (allowAboveRoot) {
-      for (;up; up--) {
-        parts.unshift("..");
-      }
-    }
-    return parts;
-  },
-  normalize: path => {
-    var isAbsolute = PATH.isAbs(path), trailingSlash = path.slice(-1) === "/";
-    // Normalize the path
-    path = PATH.normalizeArray(path.split("/").filter(p => !!p), !isAbsolute).join("/");
-    if (!path && !isAbsolute) {
-      path = ".";
-    }
-    if (path && trailingSlash) {
-      path += "/";
-    }
-    return (isAbsolute ? "/" : "") + path;
-  },
-  dirname: path => {
-    var result = PATH.splitPath(path), root = result[0], dir = result[1];
-    if (!root && !dir) {
-      // No dirname whatsoever
-      return ".";
-    }
-    if (dir) {
-      // It has a dirname, strip trailing slash
-      dir = dir.slice(0, -1);
-    }
-    return root + dir;
-  },
-  basename: path => path && path.match(/([^\/]+|\/)\/*$/)[1],
-  join: (...paths) => PATH.normalize(paths.join("/")),
-  join2: (l, r) => PATH.normalize(l + "/" + r)
-};
-
-var PATH_FS = {
-  resolve: (...args) => {
-    var resolvedPath = "", resolvedAbsolute = false;
-    for (var i = args.length - 1; i >= -1 && !resolvedAbsolute; i--) {
-      var path = (i >= 0) ? args[i] : FS.cwd();
-      // Skip empty and invalid entries
-      if (typeof path !== "string") {
-        throw new TypeError("Arguments to path.resolve must be strings");
-      } else if (!path) {
-        return "";
-      }
-      resolvedPath = path + "/" + resolvedPath;
-      resolvedAbsolute = PATH.isAbs(path);
-    }
-    // At this point the path should be resolved to a full absolute path, but
-    // handle relative paths to be safe (might happen when process.cwd() fails)
-    resolvedPath = PATH.normalizeArray(resolvedPath.split("/").filter(p => !!p), !resolvedAbsolute).join("/");
-    return ((resolvedAbsolute ? "/" : "") + resolvedPath) || ".";
-  },
-  relative: (from, to) => {
-    from = PATH_FS.resolve(from).slice(1);
-    to = PATH_FS.resolve(to).slice(1);
-    function trim(arr) {
-      var start = 0;
-      for (;start < arr.length; start++) {
-        if (arr[start] !== "") break;
-      }
-      var end = arr.length - 1;
-      for (;end >= 0; end--) {
-        if (arr[end] !== "") break;
-      }
-      if (start > end) return [];
-      return arr.slice(start, end - start + 1);
-    }
-    var fromParts = trim(from.split("/"));
-    var toParts = trim(to.split("/"));
-    var length = Math.min(fromParts.length, toParts.length);
-    var samePartsLength = length;
-    for (var i = 0; i < length; i++) {
-      if (fromParts[i] !== toParts[i]) {
-        samePartsLength = i;
-        break;
-      }
-    }
-    var outputParts = [];
-    for (var i = samePartsLength; i < fromParts.length; i++) {
-      outputParts.push("..");
-    }
-    outputParts = outputParts.concat(toParts.slice(samePartsLength));
-    return outputParts.join("/");
-  }
-};
-
-var asyncLoad = async url => {
-  var arrayBuffer = await readAsync(url);
-  return new Uint8Array(arrayBuffer);
-};
-
-var getUniqueRunDependency = id => id;
-
-var FS_preloadFile = async (parent, name, url, canRead = undefined, canWrite = undefined, dontCreateFile = undefined, canOwn = undefined, preFinish = undefined) => {
-  // TODO we should allow people to just pass in a complete filename instead
-  // of parent and name being that we just join them anyways
-  var fullname = name ? PATH_FS.resolve(PATH.join2(parent, name)) : parent;
-  var dep = getUniqueRunDependency(`cp ${fullname}`);
-  // might have several active requests for the same fullname
-  addRunDependency(dep);
-  try {
-    var byteArray = url;
-    if (typeof url === "string") {
-      byteArray = await asyncLoad(url);
-    }
-    byteArray = await FS_handledByPreloadPlugin(byteArray, fullname);
-    preFinish?.();
-    if (!dontCreateFile) {
-      FS_createDataFile(parent, name, byteArray, canRead, canWrite, canOwn);
-    }
-  } finally {
-    removeRunDependency(dep);
-  }
-};
-
-var FS_createPreloadedFile = (parent, name, url, canRead = undefined, canWrite = undefined, onload = undefined, onerror = undefined, dontCreateFile = undefined, canOwn = undefined, preFinish = undefined) => {
-  FS_preloadFile(parent, name, url, canRead, canWrite, dontCreateFile, canOwn, preFinish).then(onload).catch(onerror);
-};
-
-var lengthBytesUTF8 = str => {
-  var len = 0;
-  for (var i = 0; i < str.length; ++i) {
-    var u = str.codePointAt(i);
-    if (u <= 127) {
-      len++;
-    } else if (u <= 2047) {
-      len += 2;
-    } else if (u <= 65535) {
-      len += 3;
-    } else {
-      len += 4;
-      // Gotcha: if codePoint is over 0xFFFF, it is represented as a surrogate pair in UTF-16.
-      // We need to manually skip over the second code unit for correct iteration.
-      i++;
-    }
-  }
-  return len;
-};
+const EFAULT = 21;
 
 var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   outIdx >>>= 0;
@@ -1793,4985 +1567,8 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   return outIdx - startIdx;
 };
 
-/** @type {function(string, boolean=, number=)} */ var intArrayFromString = (stringy, dontAddNull, length) => {
-  var len = length > 0 ? length : lengthBytesUTF8(stringy) + 1;
-  var u8array = new Array(len);
-  var numBytesWritten = stringToUTF8Array(stringy, u8array, 0, u8array.length);
-  if (dontAddNull) u8array.length = numBytesWritten;
-  return u8array;
-};
-
-var FS_fileDataToTypedArray = data => {
-  if (typeof data === "string") {
-    data = intArrayFromString(data, true);
-  }
-  if (!data.subarray) {
-    data = new Uint8Array(data);
-  }
-  return data;
-};
-
-const S_IRUGO = 292;
-
-const S_IWUGO = 146;
-
-const S_IXUGO = 73;
-
-var FS_getMode = (canRead, canWrite) => {
-  var mode = 0;
-  if (canRead) mode |= S_IRUGO | S_IXUGO;
-  if (canWrite) mode |= S_IWUGO;
-  return mode;
-};
-
-const O_APPEND = 1024;
-
-const O_CREAT = 64;
-
-const O_RDONLY = 0;
-
-const O_RDWR = 2;
-
-const O_TRUNC = 512;
-
-const O_WRONLY = 1;
-
-var FS_modeStringToFlags = str => {
-  if (typeof str !== "string") return str;
-  var flagModes = {
-    "r": O_RDONLY,
-    "r+": O_RDWR,
-    "w": O_TRUNC | O_CREAT | O_WRONLY,
-    "w+": O_TRUNC | O_CREAT | O_RDWR,
-    "a": O_APPEND | O_CREAT | O_WRONLY,
-    "a+": O_APPEND | O_CREAT | O_RDWR
-  };
-  var flags = flagModes[str];
-  if (typeof flags === "undefined") {
-    throw new Error(`Unknown file open mode: ${str}`);
-  }
-  return flags;
-};
-
-const IDBFS_DB_STORE_NAME = "FILE_DATA";
-
-const IDBFS_DB_VERSION = 21;
-
-const MAP_PRIVATE = 2;
-
-const SEEK_CUR = 1;
-
-const SEEK_END = 2;
-
-const S_IFDIR = 16384;
-
-const S_IFLNK = 40960;
-
-const S_IRWXUGO = 511;
-
-var zeroMemory = (ptr, size) => (growMemViews(), HEAPU8).fill(0, ptr, ptr + size);
-
-var mmapAlloc = size => {
-  size = alignMemory(size, 65536);
-  var ptr = _emscripten_builtin_memalign(65536, size);
-  if (ptr) zeroMemory(ptr, size);
-  return ptr;
-};
-
-var MEMFS = {
-  ops_table: null,
-  mount(mount) {
-    return MEMFS.createNode(null, "/", S_IFDIR | S_IRWXUGO, 0);
-  },
-  createNode(parent, name, mode, dev = undefined) {
-    if (FS.isBlkdev(mode) || FS.isFIFO(mode)) {
-      // not supported
-      throw new FS.ErrnoError(EPERM);
-    }
-    MEMFS.ops_table ||= {
-      dir: {
-        node: {
-          getattr: MEMFS.node_ops.getattr,
-          setattr: MEMFS.node_ops.setattr,
-          lookup: MEMFS.node_ops.lookup,
-          mknod: MEMFS.node_ops.mknod,
-          rename: MEMFS.node_ops.rename,
-          unlink: MEMFS.node_ops.unlink,
-          rmdir: MEMFS.node_ops.rmdir,
-          readdir: MEMFS.node_ops.readdir,
-          symlink: MEMFS.node_ops.symlink
-        },
-        stream: {
-          llseek: MEMFS.stream_ops.llseek
-        }
-      },
-      file: {
-        node: {
-          getattr: MEMFS.node_ops.getattr,
-          setattr: MEMFS.node_ops.setattr
-        },
-        stream: {
-          llseek: MEMFS.stream_ops.llseek,
-          read: MEMFS.stream_ops.read,
-          write: MEMFS.stream_ops.write,
-          mmap: MEMFS.stream_ops.mmap,
-          msync: MEMFS.stream_ops.msync
-        }
-      },
-      link: {
-        node: {
-          getattr: MEMFS.node_ops.getattr,
-          setattr: MEMFS.node_ops.setattr,
-          readlink: MEMFS.node_ops.readlink
-        },
-        stream: {}
-      },
-      chrdev: {
-        node: {
-          getattr: MEMFS.node_ops.getattr,
-          setattr: MEMFS.node_ops.setattr
-        },
-        stream: FS.chrdev_stream_ops
-      }
-    };
-    var node = FS.createNode(parent, name, mode, dev);
-    if (FS.isDir(node.mode)) {
-      node.node_ops = MEMFS.ops_table.dir.node;
-      node.stream_ops = MEMFS.ops_table.dir.stream;
-      node.contents = {};
-    } else if (FS.isFile(node.mode)) {
-      node.node_ops = MEMFS.ops_table.file.node;
-      node.stream_ops = MEMFS.ops_table.file.stream;
-      // The actual number of bytes used in the typed array, as opposed to
-      // contents.length which gives the whole capacity.
-      node.usedBytes = 0;
-      // The byte data of the file is stored in a typed array.
-      // Note: typed arrays are not resizable like normal JS arrays are, so
-      // there is a small penalty involved for appending file writes that
-      // continuously grow a file similar to std::vector capacity vs used.
-      node.contents = MEMFS.emptyFileContents ??= new Uint8Array(0);
-    } else if (FS.isLink(node.mode)) {
-      node.node_ops = MEMFS.ops_table.link.node;
-      node.stream_ops = MEMFS.ops_table.link.stream;
-    } else if (FS.isChrdev(node.mode)) {
-      node.node_ops = MEMFS.ops_table.chrdev.node;
-      node.stream_ops = MEMFS.ops_table.chrdev.stream;
-    }
-    node.atime = node.mtime = node.ctime = Date.now();
-    // add the new node to the parent
-    if (parent) {
-      parent.contents[name] = node;
-      parent.atime = parent.mtime = parent.ctime = node.atime;
-    }
-    return node;
-  },
-  getFileDataAsTypedArray(node) {
-    return node.contents.subarray(0, node.usedBytes);
-  },
-  expandFileStorage(node, newCapacity) {
-    var prevCapacity = node.contents.length;
-    if (prevCapacity >= newCapacity) return;
-    // No need to expand, the storage was already large enough.
-    // Don't expand strictly to the given requested limit if it's only a very
-    // small increase, but instead geometrically grow capacity.
-    // For small filesizes (<1MB), perform size*2 geometric increase, but for
-    // large sizes, do a much more conservative size*1.125 increase to avoid
-    // overshooting the allocation cap by a very large margin.
-    const CAPACITY_DOUBLING_MAX = 1024 * 1024;
-    newCapacity = Math.max(newCapacity, (prevCapacity * (prevCapacity < CAPACITY_DOUBLING_MAX ? 2 : 1.125)) >>> 0);
-    if (prevCapacity) newCapacity = Math.max(newCapacity, 256);
-    // At minimum allocate 256b for each file when expanding.
-    var oldContents = MEMFS.getFileDataAsTypedArray(node);
-    node.contents = new Uint8Array(newCapacity);
-    // Allocate new storage.
-    node.contents.set(oldContents);
-  },
-  resizeFileStorage(node, newSize) {
-    if (node.usedBytes == newSize) return;
-    var oldContents = node.contents;
-    node.contents = new Uint8Array(newSize);
-    // Allocate new storage.
-    node.contents.set(oldContents.subarray(0, Math.min(newSize, node.usedBytes)));
-    // Copy old data over to the new storage.
-    node.usedBytes = newSize;
-  },
-  node_ops: {
-    getattr(node) {
-      var attr = {};
-      // device numbers reuse inode numbers.
-      attr.dev = FS.isChrdev(node.mode) ? node.id : 1;
-      attr.ino = node.id;
-      attr.mode = node.mode;
-      attr.nlink = 1;
-      attr.uid = 0;
-      attr.gid = 0;
-      attr.rdev = node.rdev;
-      if (FS.isDir(node.mode)) {
-        attr.size = 4096;
-      } else if (FS.isFile(node.mode)) {
-        attr.size = node.usedBytes;
-      } else if (FS.isLink(node.mode)) {
-        attr.size = node.link.length;
-      } else {
-        attr.size = 0;
-      }
-      attr.atime = new Date(node.atime);
-      attr.mtime = new Date(node.mtime);
-      attr.ctime = new Date(node.ctime);
-      // NOTE: In our implementation, st_blocks = Math.ceil(st_size/st_blksize),
-      //       but this is not required by the standard.
-      attr.blksize = 4096;
-      attr.blocks = Math.ceil(attr.size / attr.blksize);
-      return attr;
-    },
-    setattr(node, attr) {
-      for (const key of [ "mode", "atime", "mtime", "ctime" ]) {
-        if (attr[key] != null) {
-          node[key] = attr[key];
-        }
-      }
-      if (attr.size !== undefined) {
-        MEMFS.resizeFileStorage(node, attr.size);
-      }
-    },
-    lookup(parent, name) {
-      // This error may happen quite a bit. To avoid overhead we reuse it (and
-      // suffer a lack of stack info).
-      if (!MEMFS.doesNotExistError) {
-        MEMFS.doesNotExistError = new FS.ErrnoError(ENOENT);
-        /** @suppress {checkTypes} */ MEMFS.doesNotExistError.stack = "<generic error, no stack>";
-      }
-      throw MEMFS.doesNotExistError;
-    },
-    mknod(parent, name, mode, dev = undefined) {
-      return MEMFS.createNode(parent, name, mode, dev);
-    },
-    rename(old_node, new_dir, new_name) {
-      var new_node;
-      try {
-        new_node = FS.lookupNode(new_dir, new_name);
-      } catch (e) {}
-      if (new_node && FS.isDir(old_node.mode)) {
-        // if we're overwriting a directory at new_name, make sure it's empty.
-        for (var i in new_node.contents) {
-          throw new FS.ErrnoError(ENOTEMPTY);
-        }
-      }
-      // do the internal rewiring
-      delete old_node.parent.contents[old_node.name];
-      new_dir.contents[new_name] = old_node;
-      old_node.name = new_name;
-      new_dir.ctime = new_dir.mtime = old_node.parent.ctime = old_node.parent.mtime = Date.now();
-    },
-    unlink(parent, name) {
-      delete parent.contents[name];
-      parent.ctime = parent.mtime = Date.now();
-    },
-    rmdir(parent, name) {
-      var node = FS.lookupNode(parent, name);
-      for (var i in node.contents) {
-        throw new FS.ErrnoError(ENOTEMPTY);
-      }
-      delete parent.contents[name];
-      parent.ctime = parent.mtime = Date.now();
-    },
-    readdir(node) {
-      return [ ".", "..", ...Object.keys(node.contents) ];
-    },
-    symlink(parent, newname, oldpath) {
-      var node = MEMFS.createNode(parent, newname, S_IRWXUGO | S_IFLNK, 0);
-      node.link = oldpath;
-      return node;
-    },
-    readlink(node) {
-      if (!FS.isLink(node.mode)) {
-        throw new FS.ErrnoError(EINVAL);
-      }
-      return node.link;
-    }
-  },
-  stream_ops: {
-    read(stream, buffer, offset, length, position) {
-      var contents = stream.node.contents;
-      if (position >= stream.node.usedBytes) return 0;
-      var size = Math.min(stream.node.usedBytes - position, length);
-      buffer.set(contents.subarray(position, position + size), offset);
-      return size;
-    },
-    write(stream, buffer, offset, length, position, canOwn) {
-      // If the buffer is located in main memory (HEAP), and if
-      // memory can grow, we can't hold on to references of the
-      // memory buffer, as they may get invalidated. That means we
-      // need to copy its contents.
-      if (buffer.buffer === (growMemViews(), HEAP8).buffer) {
-        canOwn = false;
-      }
-      if (!length) return 0;
-      var node = stream.node;
-      node.mtime = node.ctime = Date.now();
-      if (canOwn) {
-        node.contents = buffer.subarray(offset, offset + length);
-        node.usedBytes = length;
-      } else if (!node.usedBytes && !position) {
-        // If this is a simple first write to an empty file, do a fast set since we don't need to care about old data.
-        node.contents = buffer.slice(offset, offset + length);
-        node.usedBytes = length;
-      } else {
-        MEMFS.expandFileStorage(node, position + length);
-        // Use typed array write which is available.
-        node.contents.set(buffer.subarray(offset, offset + length), position);
-        node.usedBytes = Math.max(node.usedBytes, position + length);
-      }
-      return length;
-    },
-    llseek(stream, offset, whence) {
-      var position = offset;
-      if (whence === SEEK_CUR) {
-        position += stream.position;
-      } else if (whence === SEEK_END) {
-        if (FS.isFile(stream.node.mode)) {
-          position += stream.node.usedBytes;
-        }
-      }
-      if (position < 0) {
-        throw new FS.ErrnoError(EINVAL);
-      }
-      return position;
-    },
-    mmap(stream, length, position, prot, flags) {
-      if (!FS.isFile(stream.node.mode)) {
-        throw new FS.ErrnoError(ENODEV);
-      }
-      var ptr;
-      var allocated;
-      var contents = stream.node.contents;
-      // Only make a new copy when MAP_PRIVATE is specified.
-      if (!(flags & MAP_PRIVATE) && contents.buffer === (growMemViews(), HEAP8).buffer) {
-        // We can't emulate MAP_SHARED when the file is not backed by the
-        // buffer we're mapping to (e.g. the HEAP buffer).
-        allocated = false;
-        ptr = contents.byteOffset;
-      } else {
-        allocated = true;
-        ptr = mmapAlloc(length);
-        if (!ptr) {
-          throw new FS.ErrnoError(ENOMEM);
-        }
-        if (contents) {
-          // Try to avoid unnecessary slices.
-          if (position > 0 || position + length < contents.length) {
-            if (contents.subarray) {
-              contents = contents.subarray(position, position + length);
-            } else {
-              contents = contents.slice(position, position + length);
-            }
-          }
-          (growMemViews(), HEAP8).set(contents, ptr >>> 0);
-        }
-      }
-      return {
-        ptr,
-        allocated
-      };
-    },
-    msync(stream, buffer, offset, length, mmapFlags) {
-      MEMFS.stream_ops.write(stream, buffer, 0, length, offset, false);
-      // should we check if bytesWritten and length are the same?
-      return 0;
-    }
-  }
-};
-
-var IDBFS = {
-  dbs: new Map,
-  indexedDB: () => indexedDB,
-  queuePersist: mount => {
-    function onPersistComplete() {
-      if (mount.idbPersistState === "again") startPersist(); else {
-        mount.idbPersistState = 0;
-        // Otherwise reset sync state back to idle to wait for a new sync later
-        IDBFS.onAutoPersistStateChanged?.(false);
-      }
-    }
-    function startPersist() {
-      mount.idbPersistState = "idb";
-      // Mark that we are currently running a sync operation
-      IDBFS.onAutoPersistStateChanged?.(true);
-      IDBFS.syncfs(mount, /*populate:*/ false, onPersistComplete);
-    }
-    if (!mount.idbPersistState) {
-      // Programs typically write/copy/move multiple files in the in-memory
-      // filesystem within a single app frame, so when a filesystem sync
-      // command is triggered, do not start it immediately, but only after
-      // the current frame is finished. This way all the modified files
-      // inside the main loop tick will be batched up to the same sync.
-      mount.idbPersistState = setTimeout(startPersist, 0);
-    } else if (mount.idbPersistState === "idb") {
-      // There is an active IndexedDB sync operation in-flight, but we now
-      // have accumulated more files to sync. We should therefore queue up
-      // a new sync after the current one finishes so that all writes
-      // will be properly persisted.
-      mount.idbPersistState = "again";
-    }
-  },
-  mount: mount => {
-    // reuse core MEMFS functionality
-    var mnt = MEMFS.mount(mount);
-    // If the automatic IDBFS persistence option has been selected, then automatically persist
-    // all modifications to the filesystem as they occur.
-    if (mount?.opts?.autoPersist) {
-      mount.idbPersistState = 0;
-      // IndexedDB sync starts in idle state
-      var memfs_node_ops = mnt.node_ops;
-      mnt.node_ops = {
-        ...mnt.node_ops
-      };
-      // Clone node_ops to inject write tracking
-      mnt.node_ops.mknod = (parent, name, mode, dev) => {
-        var node = memfs_node_ops.mknod(parent, name, mode, dev);
-        // Propagate injected node_ops to the newly created child node
-        node.node_ops = mnt.node_ops;
-        // Remember for each IDBFS node which IDBFS mount point they came from so we know which mount to persist on modification.
-        node.idbfs_mount = mnt.mount;
-        // Remember original MEMFS stream_ops for this node
-        node.memfs_stream_ops = node.stream_ops;
-        // Clone stream_ops to inject write tracking
-        node.stream_ops = {
-          ...node.stream_ops
-        };
-        // Track all file writes
-        node.stream_ops.write = (stream, buffer, offset, length, position, canOwn) => {
-          // This file has been modified, we must persist IndexedDB when this file closes
-          stream.node.isModified = true;
-          return node.memfs_stream_ops.write(stream, buffer, offset, length, position, canOwn);
-        };
-        // Persist IndexedDB on file close
-        node.stream_ops.close = stream => {
-          var n = stream.node;
-          if (n.isModified) {
-            IDBFS.queuePersist(n.idbfs_mount);
-            n.isModified = false;
-          }
-          if (n.memfs_stream_ops.close) return n.memfs_stream_ops.close(stream);
-        };
-        // Persist the node we just created to IndexedDB
-        IDBFS.queuePersist(mnt.mount);
-        return node;
-      };
-      // Also kick off persisting the filesystem on other operations that modify the filesystem.
-      mnt.node_ops.rmdir = (...args) => (IDBFS.queuePersist(mnt.mount), memfs_node_ops.rmdir(...args));
-      mnt.node_ops.symlink = (...args) => (IDBFS.queuePersist(mnt.mount), memfs_node_ops.symlink(...args));
-      mnt.node_ops.unlink = (...args) => (IDBFS.queuePersist(mnt.mount), memfs_node_ops.unlink(...args));
-      mnt.node_ops.rename = (...args) => (IDBFS.queuePersist(mnt.mount), memfs_node_ops.rename(...args));
-    }
-    return mnt;
-  },
-  syncfs: (mount, populate, callback) => {
-    IDBFS.getLocalSet(mount, (err, local) => {
-      if (err) return callback(err);
-      IDBFS.getRemoteSet(mount, (err, remote) => {
-        if (err) return callback(err);
-        var src = populate ? remote : local;
-        var dst = populate ? local : remote;
-        IDBFS.reconcile(src, dst, callback);
-      });
-    });
-  },
-  quit: () => {
-    for (var value of IDBFS.dbs.values()) {
-      value.close();
-    }
-    IDBFS.dbs.clear();
-  },
-  getDB: (name, callback) => {
-    // check the cache first
-    var db = IDBFS.dbs.get(name);
-    if (db) {
-      return callback(null, db);
-    }
-    var req;
-    try {
-      req = IDBFS.indexedDB().open(name, IDBFS_DB_VERSION);
-    } catch (e) {
-      return callback(e);
-    }
-    if (!req) {
-      return callback("Unable to connect to IndexedDB");
-    }
-    req.onupgradeneeded = e => {
-      var db = /** @type {IDBDatabase} */ (e.target.result);
-      var transaction = e.target.transaction;
-      var fileStore;
-      if (db.objectStoreNames.contains(IDBFS_DB_STORE_NAME)) {
-        fileStore = transaction.objectStore(IDBFS_DB_STORE_NAME);
-      } else {
-        fileStore = db.createObjectStore(IDBFS_DB_STORE_NAME);
-      }
-      if (!fileStore.indexNames.contains("timestamp")) {
-        fileStore.createIndex("timestamp", "timestamp", {
-          unique: false
-        });
-      }
-    };
-    req.onsuccess = () => {
-      db = /** @type {IDBDatabase} */ (req.result);
-      // add to the cache
-      IDBFS.dbs.set(name, db);
-      callback(null, db);
-    };
-    req.onerror = e => {
-      callback(e.target.error);
-      e.preventDefault();
-    };
-  },
-  getLocalSet: (mount, callback) => {
-    var entries = new Map;
-    function isRealDir(p) {
-      return p !== "." && p !== "..";
-    }
-    function toAbsolute(root) {
-      return p => PATH.join2(root, p);
-    }
-    var check = FS.readdir(mount.mountpoint).filter(isRealDir).map(toAbsolute(mount.mountpoint));
-    while (check.length) {
-      var path = check.pop();
-      var stat;
-      try {
-        stat = FS.lstat(path);
-      } catch (e) {
-        return callback(e);
-      }
-      if (FS.isDir(stat.mode)) {
-        check.push(...FS.readdir(path).filter(isRealDir).map(toAbsolute(path)));
-      }
-      entries.set(path, {
-        "timestamp": stat.mtime
-      });
-    }
-    return callback(null, {
-      type: "local",
-      entries
-    });
-  },
-  getRemoteSet: (mount, callback) => {
-    var entries = new Map;
-    IDBFS.getDB(mount.mountpoint, (err, db) => {
-      if (err) return callback(err);
-      try {
-        var transaction = db.transaction([ IDBFS_DB_STORE_NAME ], "readonly");
-        transaction.onerror = e => {
-          callback(e.target.error);
-          e.preventDefault();
-        };
-        var store = transaction.objectStore(IDBFS_DB_STORE_NAME);
-        var index = store.index("timestamp");
-        index.openKeyCursor().onsuccess = event => {
-          var cursor = event.target.result;
-          if (!cursor) {
-            return callback(null, {
-              type: "remote",
-              db,
-              entries
-            });
-          }
-          entries.set(cursor.primaryKey, {
-            "timestamp": cursor.key
-          });
-          cursor.continue();
-        };
-      } catch (e) {
-        return callback(e);
-      }
-    });
-  },
-  loadLocalEntry: (path, callback) => {
-    var stat, node;
-    try {
-      var lookup = FS.lookupPath(path);
-      node = lookup.node;
-      stat = FS.lstat(path);
-    } catch (e) {
-      return callback(e);
-    }
-    if (FS.isDir(stat.mode)) {
-      return callback(null, {
-        "timestamp": stat.mtime,
-        "mode": stat.mode
-      });
-    } else if (FS.isLink(stat.mode)) {
-      return callback(null, {
-        "timestamp": stat.mtime,
-        "mode": stat.mode,
-        "link": node.link
-      });
-    } else if (FS.isFile(stat.mode)) {
-      // Performance consideration: storing a normal JavaScript array to a IndexedDB is much slower than storing a typed array.
-      // Therefore always convert the file contents to a typed array first before writing the data to IndexedDB.
-      node.contents = MEMFS.getFileDataAsTypedArray(node);
-      return callback(null, {
-        "timestamp": stat.mtime,
-        "mode": stat.mode,
-        "contents": node.contents
-      });
-    } else {
-      return callback(new Error("node type not supported"));
-    }
-  },
-  storeLocalEntry: (path, entry, callback) => {
-    try {
-      if (FS.isDir(entry["mode"])) {
-        FS.mkdirTree(path, entry["mode"]);
-      } else if (FS.isLink(entry["mode"])) {
-        FS.symlink(entry["link"], path);
-      } else if (FS.isFile(entry["mode"])) {
-        FS.writeFile(path, entry["contents"], {
-          canOwn: true
-        });
-      } else {
-        return callback(new Error("node type not supported"));
-      }
-      FS.chmod(path, entry["mode"]);
-      FS.utime(path, entry["timestamp"], entry["timestamp"]);
-    } catch (e) {
-      return callback(e);
-    }
-    callback(null);
-  },
-  removeLocalEntry: (path, callback) => {
-    try {
-      var stat = FS.lstat(path);
-      if (FS.isDir(stat.mode)) {
-        FS.rmdir(path);
-      } else {
-        FS.unlink(path);
-      }
-    } catch (e) {
-      return callback(e);
-    }
-    callback(null);
-  },
-  loadRemoteEntry: (store, path, callback) => {
-    var req = store.get(path);
-    req.onsuccess = event => callback(null, event.target.result);
-    req.onerror = e => {
-      callback(e.target.error);
-      e.preventDefault();
-    };
-  },
-  storeRemoteEntry: (store, path, entry, callback) => {
-    try {
-      var req = store.put(entry, path);
-    } catch (e) {
-      callback(e);
-      return;
-    }
-    req.onsuccess = event => callback();
-    req.onerror = e => {
-      callback(e.target.error);
-      e.preventDefault();
-    };
-  },
-  removeRemoteEntry: (store, path, callback) => {
-    var req = store.delete(path);
-    req.onsuccess = event => callback();
-    req.onerror = e => {
-      callback(e.target.error);
-      e.preventDefault();
-    };
-  },
-  reconcile: (src, dst, callback) => {
-    var total = 0;
-    var create = [];
-    for (var [key, e] of src.entries) {
-      var e2 = dst.entries.get(key);
-      if (!e2 || e["timestamp"].getTime() != e2["timestamp"].getTime()) {
-        create.push(key);
-        total++;
-      }
-    }
-    var remove = [];
-    for (var key of dst.entries.keys()) {
-      if (!src.entries.has(key)) {
-        remove.push(key);
-        total++;
-      }
-    }
-    if (!total) {
-      return callback(null);
-    }
-    var errored = false;
-    var db = src.type === "remote" ? src.db : dst.db;
-    var transaction = db.transaction([ IDBFS_DB_STORE_NAME ], "readwrite");
-    var store = transaction.objectStore(IDBFS_DB_STORE_NAME);
-    function done(err) {
-      if (err && !errored) {
-        errored = true;
-        return callback(err);
-      }
-    }
-    // transaction may abort if (for example) there is a QuotaExceededError
-    transaction.onerror = transaction.onabort = e => {
-      done(e.target.error);
-      e.preventDefault();
-    };
-    transaction.oncomplete = e => {
-      if (!errored) {
-        callback(null);
-      }
-    };
-    // sort paths in ascending order so directory entries are created
-    // before the files inside them
-    for (const path of create.sort()) {
-      if (dst.type === "local") {
-        IDBFS.loadRemoteEntry(store, path, (err, entry) => {
-          if (err) return done(err);
-          IDBFS.storeLocalEntry(path, entry, done);
-        });
-      } else {
-        IDBFS.loadLocalEntry(path, (err, entry) => {
-          if (err) return done(err);
-          IDBFS.storeRemoteEntry(store, path, entry, done);
-        });
-      }
-    }
-    // sort paths in descending order so files are deleted before their
-    // parent directories
-    for (var path of remove.sort().reverse()) {
-      if (dst.type === "local") {
-        IDBFS.removeLocalEntry(path, done);
-      } else {
-        IDBFS.removeRemoteEntry(store, path, done);
-      }
-    }
-  }
-};
-
-const NAME_MAX = 255;
-
-const O_ACCMODE = 2097155;
-
-const O_DIRECTORY = 65536;
-
-const O_EXCL = 128;
-
-const O_NOFOLLOW = 131072;
-
-const POLLNVAL = 32;
-
-const PROT_WRITE = 2;
-
-const SEEK_SET = 0;
-
-const SYMLOOP_MAX = 40;
-
-const S_IALLUGO = 4095;
-
-const S_IFBLK = 24576;
-
-const S_IFCHR = 8192;
-
-const S_IFIFO = 4096;
-
-const S_IFMT = 61440;
-
-const S_IFREG = 32768;
-
-const S_IFSOCK = 49152;
-
-const S_ISVTX = 512;
-
-const B38400 = 15;
-
-const CREAD = 128;
-
-const CSIZE = 48;
-
-const ECHO = 8;
-
-const ECHOCTL = 512;
-
-const ECHOE = 16;
-
-const ECHOK = 32;
-
-const ECHOKE = 2048;
-
-const ENXIO = 60;
-
-var FS_stdin_getChar_buffer = [];
-
-var FS_stdin_getChar = () => {
-  if (!FS_stdin_getChar_buffer.length) {
-    var result = null;
-    if (ENVIRONMENT_IS_NODE) {
-      // we will read data by chunks of BUFSIZE
-      var BUFSIZE = 256;
-      var buf = Buffer.alloc(BUFSIZE);
-      var bytesRead = 0;
-      try {
-        bytesRead = fs.readSync(process.stdin.fd, buf, 0, BUFSIZE);
-      } catch (e) {
-        // Cross-platform differences: on Windows, reading EOF throws an
-        // exception, but on other OSes, reading EOF returns 0. Uniformize
-        // behavior by treating the EOF exception to return 0.
-        if (e.toString().includes("EOF")) bytesRead = 0; else throw e;
-      }
-      if (bytesRead > 0) {
-        result = buf.toString("utf-8", 0, bytesRead);
-      }
-    } else if (globalThis.window?.prompt) {
-      // Browser.
-      result = window.prompt("Input: ");
-      // returns null on cancel
-      if (result !== null) {
-        result += "\n";
-      }
-    } else {}
-    if (!result) {
-      return null;
-    }
-    FS_stdin_getChar_buffer = intArrayFromString(result, true);
-  }
-  return FS_stdin_getChar_buffer.shift();
-};
-
-const ICANON = 2;
-
-const ICRNL = 256;
-
-const IEXTEN = 32768;
-
-const IMAXBEL = 8192;
-
-const ISIG = 1;
-
-const IUTF8 = 16384;
-
-const IXON = 1024;
-
-const ONLCR = 4;
-
-const OPOST = 1;
-
-var TTY = {
-  ttys: [],
-  init() {},
-  shutdown() {},
-  register(dev, ops) {
-    TTY.ttys[dev] = {
-      input: [],
-      output: [],
-      ops
-    };
-    FS.registerDevice(dev, TTY.stream_ops);
-  },
-  stream_ops: {
-    open(stream) {
-      var tty = TTY.ttys[stream.node.rdev];
-      if (!tty) {
-        throw new FS.ErrnoError(ENODEV);
-      }
-      stream.tty = tty;
-      stream.seekable = false;
-    },
-    close(stream) {
-      // flush any pending line data
-      stream.tty.ops.fsync(stream.tty);
-    },
-    fsync(stream) {
-      stream.tty.ops.fsync(stream.tty);
-    },
-    read(stream, buffer, offset, length, pos) {
-      if (!stream.tty || !stream.tty.ops.get_char) {
-        throw new FS.ErrnoError(ENXIO);
-      }
-      var bytesRead = 0;
-      for (var i = 0; i < length; i++) {
-        var result;
-        try {
-          result = stream.tty.ops.get_char(stream.tty);
-        } catch (e) {
-          throw new FS.ErrnoError(EIO);
-        }
-        if (result === undefined && !bytesRead) {
-          throw new FS.ErrnoError(EAGAIN);
-        }
-        if (result === null || result === undefined) break;
-        bytesRead++;
-        buffer[offset + i] = result;
-        // We currently only support canonical mode (ICANON), where
-        // read(2) returns as soon as a line delimiter is read.
-        if (result === 10) break;
-      }
-      if (bytesRead) {
-        stream.node.atime = Date.now();
-      }
-      return bytesRead;
-    },
-    write(stream, buffer, offset, length, pos) {
-      if (!stream.tty || !stream.tty.ops.put_char) {
-        throw new FS.ErrnoError(ENXIO);
-      }
-      try {
-        for (var i = 0; i < length; i++) {
-          stream.tty.ops.put_char(stream.tty, buffer[offset + i]);
-        }
-      } catch (e) {
-        throw new FS.ErrnoError(EIO);
-      }
-      if (length) {
-        stream.node.mtime = stream.node.ctime = Date.now();
-      }
-      return i;
-    }
-  },
-  default_tty_ops: {
-    get_char(tty) {
-      return FS_stdin_getChar();
-    },
-    put_char(tty, val) {
-      if (val === null || val === 10) {
-        out(UTF8ArrayToString(tty.output));
-        tty.output = [];
-      } else {
-        if (val != 0) tty.output.push(val);
-      }
-    },
-    fsync(tty) {
-      if (tty.output?.length > 0) {
-        out(UTF8ArrayToString(tty.output));
-        tty.output = [];
-      }
-    },
-    ioctl_tcgets(tty) {
-      // typical setting
-      return {
-        c_iflag: ICRNL | IXON | IMAXBEL | IUTF8,
-        c_oflag: OPOST | ONLCR,
-        c_cflag: B38400 | CSIZE | CREAD,
-        c_lflag: ISIG | ICANON | ECHO | ECHOE | ECHOK | ECHOCTL | ECHOKE | IEXTEN,
-        c_cc: [ 3, 28, 127, 21, 4, 0, 1, 0, 17, 19, 26, 0, 18, 15, 23, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]
-      };
-    },
-    ioctl_tcsets(tty, optional_actions, data) {
-      // currently just ignore
-      return 0;
-    },
-    ioctl_tiocgwinsz(tty) {
-      return [ 24, 80 ];
-    }
-  },
-  default_tty1_ops: {
-    put_char(tty, val) {
-      if (val === null || val === 10) {
-        err(UTF8ArrayToString(tty.output));
-        tty.output = [];
-      } else {
-        if (val != 0) tty.output.push(val);
-      }
-    },
-    fsync(tty) {
-      if (tty.output?.length > 0) {
-        err(UTF8ArrayToString(tty.output));
-        tty.output = [];
-      }
-    }
-  }
-};
-
-const ENOTSUP = 138;
-
-var initRandomFill = () => {
-  // This block is not needed on v19+ since crypto.getRandomValues is builtin
-  if (ENVIRONMENT_IS_NODE) {
-    var nodeCrypto = require("node:crypto");
-    return view => (nodeCrypto.randomFillSync(view), 0);
-  }
-  // Audio worklets don't support crypto.getRandomValues
-  if (ENVIRONMENT_IS_AUDIO_WORKLET) {
-    //!globalThis.crypto) {
-    return () => ENOTSUP;
-  }
-  // like with most Web APIs, we can't use Web Crypto API directly on shared memory,
-  // so we need to create an intermediate buffer and copy it to the destination
-  return view => (view.set(crypto.getRandomValues(new Uint8Array(view.byteLength))), 
-  0);
-};
-
-var randomFill = view => (randomFill = initRandomFill())(view);
-
-var FS = {
-  root: null,
-  mounts: [],
-  devices: {},
-  streams: [],
-  nextInode: 1,
-  nameTable: [],
-  currentPath: "/",
-  initialized: false,
-  ignorePermissions: true,
-  syncFSRequests: 0,
-  ErrnoError: class {
-    name="ErrnoError";
-    // We set the `name` property to be able to identify `FS.ErrnoError`
-    // - the `name` is a standard ECMA-262 property of error objects. Kind of good to have it anyway.
-    // - when using PROXYFS, an error can come from an underlying FS
-    // as different FS objects have their own FS.ErrnoError each,
-    // the test `err instanceof FS.ErrnoError` won't detect an error coming from another filesystem, causing bugs.
-    // we'll use the reliable test `err.name == "ErrnoError"` instead
-    constructor(errno) {
-      this.errno = errno;
-    }
-  },
-  FSStream: class {
-    shared={};
-    get object() {
-      return this.node;
-    }
-    set object(val) {
-      this.node = val;
-    }
-    get isRead() {
-      return (this.flags & O_ACCMODE) !== O_WRONLY;
-    }
-    get isWrite() {
-      return (this.flags & O_ACCMODE) !== O_RDONLY;
-    }
-    get isAppend() {
-      return (this.flags & O_APPEND);
-    }
-    get flags() {
-      return this.shared.flags;
-    }
-    set flags(val) {
-      this.shared.flags = val;
-    }
-    get position() {
-      return this.shared.position;
-    }
-    set position(val) {
-      this.shared.position = val;
-    }
-  },
-  FSNode: class {
-    node_ops={};
-    stream_ops={};
-    readMode=S_IRUGO | S_IXUGO;
-    writeMode=S_IWUGO;
-    mounted=null;
-    constructor(parent, name, mode, rdev) {
-      if (!parent) {
-        parent = this;
-      }
-      this.parent = parent;
-      this.mount = parent.mount;
-      this.id = FS.nextInode++;
-      this.name = name;
-      this.mode = mode;
-      this.rdev = rdev;
-      this.atime = this.mtime = this.ctime = Date.now();
-    }
-    get read() {
-      return (this.mode & this.readMode) === this.readMode;
-    }
-    set read(val) {
-      val ? this.mode |= this.readMode : this.mode &= ~this.readMode;
-    }
-    get write() {
-      return (this.mode & this.writeMode) === this.writeMode;
-    }
-    set write(val) {
-      val ? this.mode |= this.writeMode : this.mode &= ~this.writeMode;
-    }
-    get isFolder() {
-      return FS.isDir(this.mode);
-    }
-    get isDevice() {
-      return FS.isChrdev(this.mode);
-    }
-    // The per-inode readiness wait-queue. The node carries a Set of listener
-    // entries {cb}; producers (SOCKFS, PIPEFS) call notifyListeners on a
-    // readiness transition, and poll()/epoll consume it. It lives on the node
-    // (not the fd) so dup'd fds share one queue. Only nodes that derive real
-    // readiness (sockets, pipes, and an epoll's own node) ever use this -
-    // always-ready types (regular files, ttys) never register or notify.
-    addListener(cb, exclusive = false) {
-      var entry = {
-        cb,
-        exclusive
-      };
-      var listeners = (this.listeners ??= new Set);
-      listeners.add(entry);
-      return {
-        listeners,
-        entry
-      };
-    }
-    notifyListeners(flags) {
-      // Iterates the set without copying, which is safe ONLY under a
-      // load-bearing contract that every internal listener must honour:
-      //   1. A listener must not run user code synchronously (a poll waiter only
-      //      resolves a Promise; an epoll registration only re-lists +
-      //      re-notifies; the epoll callback only schedules a tick). User code
-      //      runs on a later tick, never inside this loop.
-      //   2. A listener may delete entries only from ITS OWN waiter, never from
-      //      a sibling node's set that may be mid-iteration. (Deleting an entry
-      //      of the set being iterated here is fine - a Set tolerates removal of
-      //      a not-yet-visited entry mid-iteration; mutating a *different* node's
-      //      set is fine because that set is not being iterated.)
-      // Violating either gives silently skipped wakeups that are near-impossible
-      // to reproduce. Any new producer/listener must preserve it.
-      if (!this.listeners) return;
-      // Fire every non-exclusive listener. Among EPOLLEXCLUSIVE registrations
-      // (one fd watched by several epolls) wake only one, rotating round-robin
-      // per node, to avoid a thundering herd. (Only epoll registrations are ever
-      // exclusive; poll waiters and a node's own consumers are not.)
-      var excl;
-      for (var entry of this.listeners) {
-        if (entry.exclusive) (excl ||= []).push(entry); else entry.cb(flags);
-      }
-      if (excl) {
-        var i = (this.exclTurn || 0) % excl.length;
-        this.exclTurn = i + 1;
-        excl[i].cb(flags);
-      }
-    }
-  },
-  lookupPath(path, opts = {}) {
-    if (!path) {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    opts.follow_mount ??= true;
-    if (!PATH.isAbs(path)) {
-      path = FS.cwd() + "/" + path;
-    }
-    // limit max consecutive symlinks to SYMLOOP_MAX.
-    linkloop: for (var nlinks = 0; nlinks < SYMLOOP_MAX; nlinks++) {
-      // split the absolute path
-      var parts = path.split("/").filter(p => !!p);
-      // start at the root
-      var current = FS.root;
-      var current_path = "/";
-      for (var i = 0; i < parts.length; i++) {
-        var islast = (i === parts.length - 1);
-        if (islast && opts.parent) {
-          // stop resolving
-          break;
-        }
-        if (parts[i] === ".") {
-          continue;
-        }
-        if (parts[i] === "..") {
-          current_path = PATH.dirname(current_path);
-          if (FS.isRoot(current)) {
-            path = current_path + "/" + parts.slice(i + 1).join("/");
-            // We're making progress here, don't let many consecutive ..'s
-            // lead to ELOOP
-            nlinks--;
-            continue linkloop;
-          } else {
-            current = current.parent;
-          }
-          continue;
-        }
-        current_path = PATH.join2(current_path, parts[i]);
-        try {
-          current = FS.lookupNode(current, parts[i]);
-        } catch (e) {
-          // if noent_okay is true, suppress a ENOENT in the last component
-          // and return an object with an undefined node. This is needed for
-          // resolving symlinks in the path when creating a file.
-          if ((e?.errno === ENOENT) && islast && opts.noent_okay) {
-            return {
-              path: current_path
-            };
-          }
-          throw e;
-        }
-        // jump to the mount's root node if this is a mountpoint
-        if (FS.isMountpoint(current) && (!islast || opts.follow_mount)) {
-          current = current.mounted.root;
-        }
-        // by default, lookupPath will not follow a symlink if it is the final path component.
-        // setting opts.follow = true will override this behavior.
-        if (FS.isLink(current.mode) && (!islast || opts.follow)) {
-          if (!current.node_ops.readlink) {
-            throw new FS.ErrnoError(ENOSYS);
-          }
-          var link = current.node_ops.readlink(current);
-          if (!PATH.isAbs(link)) {
-            link = PATH.dirname(current_path) + "/" + link;
-          }
-          path = link + "/" + parts.slice(i + 1).join("/");
-          continue linkloop;
-        }
-      }
-      return {
-        path: current_path,
-        node: current
-      };
-    }
-    throw new FS.ErrnoError(ELOOP);
-  },
-  getPath(node) {
-    var path;
-    while (true) {
-      if (FS.isRoot(node)) {
-        var mount = node.mount.mountpoint;
-        if (!path) return mount;
-        return mount[mount.length - 1] !== "/" ? `${mount}/${path}` : mount + path;
-      }
-      path = path ? `${node.name}/${path}` : node.name;
-      node = node.parent;
-    }
-  },
-  hashName(parentid, name) {
-    var hash = 0;
-    for (var i = 0; i < name.length; i++) {
-      hash = ((hash << 5) - hash + name.charCodeAt(i)) | 0;
-    }
-    return ((parentid + hash) >>> 0) % FS.nameTable.length;
-  },
-  hashAddNode(node) {
-    var hash = FS.hashName(node.parent.id, node.name);
-    node.name_next = FS.nameTable[hash];
-    FS.nameTable[hash] = node;
-  },
-  hashRemoveNode(node) {
-    var hash = FS.hashName(node.parent.id, node.name);
-    if (FS.nameTable[hash] === node) {
-      FS.nameTable[hash] = node.name_next;
-    } else {
-      var current = FS.nameTable[hash];
-      while (current) {
-        if (current.name_next === node) {
-          current.name_next = node.name_next;
-          break;
-        }
-        current = current.name_next;
-      }
-    }
-  },
-  lookupNode(parent, name) {
-    var errCode = FS.mayLookup(parent);
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    var hash = FS.hashName(parent.id, name);
-    for (var node = FS.nameTable[hash]; node; node = node.name_next) {
-      var nodeName = node.name;
-      if (node.parent.id === parent.id && nodeName === name) {
-        return node;
-      }
-    }
-    // if we failed to find it in the cache, call into the VFS
-    return FS.lookup(parent, name);
-  },
-  createNode(parent, name, mode, rdev = undefined) {
-    var node = new FS.FSNode(parent, name, mode, rdev);
-    FS.hashAddNode(node);
-    return node;
-  },
-  destroyNode(node) {
-    FS.hashRemoveNode(node);
-  },
-  isRoot(node) {
-    return node === node.parent;
-  },
-  isMountpoint(node) {
-    return !!node.mounted;
-  },
-  isFile(mode) {
-    return (mode & S_IFMT) === S_IFREG;
-  },
-  isDir(mode) {
-    return (mode & S_IFMT) === S_IFDIR;
-  },
-  isLink(mode) {
-    return (mode & S_IFMT) === S_IFLNK;
-  },
-  isChrdev(mode) {
-    return (mode & S_IFMT) === S_IFCHR;
-  },
-  isBlkdev(mode) {
-    return (mode & S_IFMT) === S_IFBLK;
-  },
-  isFIFO(mode) {
-    return (mode & S_IFMT) === S_IFIFO;
-  },
-  isSocket(mode) {
-    return (mode & S_IFSOCK) === S_IFSOCK;
-  },
-  flagsToPermissionString(flag) {
-    var perms = [ "r", "w", "rw" ][flag & 3];
-    if ((flag & O_TRUNC)) {
-      perms += "w";
-    }
-    return perms;
-  },
-  nodePermissions(node, perms) {
-    if (FS.ignorePermissions) {
-      return 0;
-    }
-    // return 0 if any user, group or owner bits are set.
-    if (perms.includes("r") && !(node.mode & S_IRUGO)) {
-      return EACCES;
-    }
-    if (perms.includes("w") && !(node.mode & S_IWUGO)) {
-      return EACCES;
-    }
-    if (perms.includes("x") && !(node.mode & S_IXUGO)) {
-      return EACCES;
-    }
-    return 0;
-  },
-  mayLookup(dir) {
-    if (!FS.isDir(dir.mode)) return ENOTDIR;
-    var errCode = FS.nodePermissions(dir, "x");
-    if (errCode) return errCode;
-    if (!dir.node_ops.lookup) return EACCES;
-    return 0;
-  },
-  mayCreate(dir, name) {
-    if (!FS.isDir(dir.mode)) {
-      return ENOTDIR;
-    }
-    try {
-      var node = FS.lookupNode(dir, name);
-      return EEXIST;
-    } catch (e) {}
-    return FS.nodePermissions(dir, "wx");
-  },
-  mayDelete(dir, name, isdir) {
-    var node;
-    try {
-      node = FS.lookupNode(dir, name);
-    } catch (e) {
-      return e.errno;
-    }
-    var errCode = FS.nodePermissions(dir, "wx");
-    if (errCode) {
-      return errCode;
-    }
-    if (isdir) {
-      if (!FS.isDir(node.mode)) {
-        return ENOTDIR;
-      }
-      if (FS.isRoot(node) || FS.getPath(node) === FS.cwd()) {
-        return EBUSY;
-      }
-    } else if (FS.isDir(node.mode)) {
-      return EISDIR;
-    }
-    return 0;
-  },
-  mayOpen(node, flags) {
-    if (!node) {
-      return ENOENT;
-    }
-    if (FS.isLink(node.mode)) {
-      return ELOOP;
-    }
-    var mode = FS.flagsToPermissionString(flags);
-    if (FS.isDir(node.mode)) {
-      // opening for write
-      // TODO: check for O_SEARCH? (== search for dir only)
-      if (mode !== "r" || (flags & (O_TRUNC | O_CREAT))) {
-        return EISDIR;
-      }
-    }
-    return FS.nodePermissions(node, mode);
-  },
-  checkOpExists(op, err) {
-    if (!op) {
-      throw new FS.ErrnoError(err);
-    }
-    return op;
-  },
-  nextfd() {
-    for (var fd = 0; fd <= FS_MAX_OPEN_FDS; fd++) {
-      if (!FS.streams[fd]) {
-        return fd;
-      }
-    }
-    throw new FS.ErrnoError(EMFILE);
-  },
-  getStreamChecked(fd) {
-    var stream = FS.getStream(fd);
-    if (!stream) {
-      throw new FS.ErrnoError(EBADF);
-    }
-    return stream;
-  },
-  getStream: fd => FS.streams[fd],
-  createStream(stream, fd = -1) {
-    // clone it, so we can return an instance of FSStream
-    stream = Object.assign(new FS.FSStream, stream);
-    if (fd == -1) {
-      fd = FS.nextfd();
-    }
-    stream.fd = fd;
-    FS.streams[fd] = stream;
-    return stream;
-  },
-  closeStream(fd) {
-    FS.streams[fd] = null;
-  },
-  dupStream(origStream, fd = -1) {
-    var stream = FS.createStream(origStream, fd);
-    stream.stream_ops?.dup?.(stream);
-    return stream;
-  },
-  doSetAttr(stream, node, attr) {
-    var setattr = stream?.stream_ops.setattr;
-    var arg = setattr ? stream : node;
-    setattr ??= node.node_ops.setattr;
-    FS.checkOpExists(setattr, EPERM);
-    try {
-      setattr(arg, attr);
-    } catch (e) {
-      if (e instanceof RangeError) {
-        throw new FS.ErrnoError(EFBIG);
-      }
-      throw e;
-    }
-  },
-  chrdev_stream_ops: {
-    open(stream) {
-      var device = FS.getDevice(stream.node.rdev);
-      // override node's stream ops with the device's
-      stream.stream_ops = device.stream_ops;
-      // forward the open call
-      stream.stream_ops.open?.(stream);
-    },
-    llseek() {
-      throw new FS.ErrnoError(ESPIPE);
-    }
-  },
-  major: dev => ((dev) >> 8),
-  minor: dev => ((dev) & 255),
-  makedev: (ma, mi) => ((ma) << 8 | (mi)),
-  registerDevice(dev, ops) {
-    FS.devices[dev] = {
-      stream_ops: ops
-    };
-  },
-  getDevice: dev => FS.devices[dev],
-  getMounts(mount) {
-    var mounts = [];
-    var check = [ mount ];
-    while (check.length) {
-      var m = check.pop();
-      mounts.push(m);
-      check.push(...m.mounts);
-    }
-    return mounts;
-  },
-  syncfs(populate, callback) {
-    if (typeof populate === "function") {
-      callback = populate;
-      populate = false;
-    }
-    FS.syncFSRequests++;
-    if (FS.syncFSRequests > 1) {
-      err(`warning: ${FS.syncFSRequests} FS.syncfs operations in flight at once, probably just doing extra work`);
-    }
-    var mounts = FS.getMounts(FS.root.mount);
-    var completed = 0;
-    function doCallback(errCode) {
-      FS.syncFSRequests--;
-      return callback(errCode);
-    }
-    function done(errCode) {
-      if (errCode) {
-        if (!done.errored) {
-          done.errored = true;
-          return doCallback(errCode);
-        }
-        return;
-      }
-      if (++completed >= mounts.length) {
-        doCallback(null);
-      }
-    }
-    // sync all mounts
-    for (var mount of mounts) {
-      if (mount.type.syncfs) {
-        mount.type.syncfs(mount, populate, done);
-      } else {
-        done(null);
-      }
-    }
-  },
-  mount(type, opts, mountpoint) {
-    var root = mountpoint === "/";
-    var pseudo = !mountpoint;
-    var node;
-    if (root && FS.root) {
-      throw new FS.ErrnoError(EBUSY);
-    } else if (!root && !pseudo) {
-      var lookup = FS.lookupPath(mountpoint, {
-        follow_mount: false
-      });
-      mountpoint = lookup.path;
-      // use the absolute path
-      node = lookup.node;
-      if (FS.isMountpoint(node)) {
-        throw new FS.ErrnoError(EBUSY);
-      }
-      if (!FS.isDir(node.mode)) {
-        throw new FS.ErrnoError(ENOTDIR);
-      }
-    }
-    var mount = {
-      type,
-      opts,
-      mountpoint,
-      mounts: []
-    };
-    // create a root node for the fs
-    var mountRoot = type.mount(mount);
-    mountRoot.mount = mount;
-    mount.root = mountRoot;
-    if (root) {
-      FS.root = mountRoot;
-    } else if (node) {
-      // set as a mountpoint
-      node.mounted = mount;
-      // add the new mount to the current mount's children
-      if (node.mount) {
-        node.mount.mounts.push(mount);
-      }
-    }
-    return mountRoot;
-  },
-  unmount(mountpoint) {
-    var lookup = FS.lookupPath(mountpoint, {
-      follow_mount: false
-    });
-    if (!FS.isMountpoint(lookup.node)) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    // destroy the nodes for this mount, and all its child mounts
-    var node = lookup.node;
-    var mount = node.mounted;
-    var mounts = FS.getMounts(mount);
-    for (var [hash, current] of Object.entries(FS.nameTable)) {
-      while (current) {
-        var next = current.name_next;
-        if (mounts.includes(current.mount)) {
-          FS.destroyNode(current);
-        }
-        current = next;
-      }
-    }
-    // no longer a mountpoint
-    node.mounted = null;
-    // remove this mount from the child mounts
-    var idx = node.mount.mounts.indexOf(mount);
-    node.mount.mounts.splice(idx, 1);
-  },
-  lookup(parent, name) {
-    return parent.node_ops.lookup(parent, name);
-  },
-  mknod(path, mode, dev) {
-    var lookup = FS.lookupPath(path, {
-      parent: true
-    });
-    var parent = lookup.node;
-    var name = PATH.basename(path);
-    if (!name) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    if (name === "." || name === "..") {
-      throw new FS.ErrnoError(EEXIST);
-    }
-    var errCode = FS.mayCreate(parent, name);
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    if (!parent.node_ops.mknod) {
-      throw new FS.ErrnoError(EPERM);
-    }
-    return parent.node_ops.mknod(parent, name, mode, dev);
-  },
-  statfs(path) {
-    return FS.statfsNode(FS.lookupPath(path, {
-      follow: true
-    }).node);
-  },
-  statfsStream(stream) {
-    // We keep a separate statfsStream function because noderawfs overrides
-    // it. In noderawfs, stream.node is sometimes null. Instead, we need to
-    // look at stream.path.
-    return FS.statfsNode(stream.node);
-  },
-  statfsNode(node) {
-    // NOTE: None of the defaults here are true. We're just returning safe and
-    //       sane values. Currently nodefs and rawfs replace these defaults,
-    //       other file systems leave them alone.
-    var rtn = {
-      bsize: 4096,
-      frsize: 4096,
-      blocks: 1e6,
-      bfree: 5e5,
-      bavail: 5e5,
-      files: FS.nextInode,
-      ffree: FS.nextInode - 1,
-      fsid: 42,
-      flags: 2,
-      namelen: NAME_MAX
-    };
-    if (node.node_ops.statfs) {
-      Object.assign(rtn, node.node_ops.statfs(node.mount.opts.root));
-    }
-    return rtn;
-  },
-  create(path, mode = S_IRUGO | S_IWUGO) {
-    mode &= S_IALLUGO;
-    mode |= S_IFREG;
-    return FS.mknod(path, mode, 0);
-  },
-  mkdir(path, mode = S_IRWXUGO) {
-    mode &= S_IRWXUGO | S_ISVTX;
-    mode |= S_IFDIR;
-    return FS.mknod(path, mode, 0);
-  },
-  mkdirTree(path, mode = S_IRWXUGO) {
-    var dirs = path.split("/");
-    var d = "";
-    for (var dir of dirs) {
-      if (!dir) continue;
-      if (d || PATH.isAbs(path)) d += "/";
-      d += dir;
-      try {
-        FS.mkdir(d, mode);
-      } catch (e) {
-        if (e.errno != EEXIST) throw e;
-      }
-    }
-  },
-  mkdev(path, mode, dev = undefined) {
-    if (typeof dev === "undefined") {
-      dev = mode;
-      mode = S_IRUGO | S_IWUGO;
-    }
-    mode |= S_IFCHR;
-    return FS.mknod(path, mode, dev);
-  },
-  symlink(oldpath, newpath) {
-    if (!PATH_FS.resolve(oldpath)) {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    var lookup = FS.lookupPath(newpath, {
-      parent: true
-    });
-    var parent = lookup.node;
-    if (!parent) {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    var newname = PATH.basename(newpath);
-    var errCode = FS.mayCreate(parent, newname);
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    if (!parent.node_ops.symlink) {
-      throw new FS.ErrnoError(EPERM);
-    }
-    return parent.node_ops.symlink(parent, newname, oldpath);
-  },
-  link(oldpath, newpath, flags) {
-    var lookup = FS.lookupPath(newpath, {
-      parent: true
-    });
-    var parent = lookup.node;
-    if (!parent) {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    var newname = PATH.basename(newpath);
-    var errCode = FS.mayCreate(parent, newname);
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    // Hardlinks are only supported by filesystem backends that provide a
-    // `link` node op (e.g. NODERAWFS backed by the host). NODEFS omits it:
-    // a host hardlink cannot be confined to the mount root.
-    if (!parent.node_ops.link) {
-      throw new FS.ErrnoError(EMLINK);
-    }
-    return parent.node_ops.link(parent, newname, oldpath, flags);
-  },
-  rename(old_path, new_path) {
-    var old_dirname = PATH.dirname(old_path);
-    var new_dirname = PATH.dirname(new_path);
-    var old_name = PATH.basename(old_path);
-    var new_name = PATH.basename(new_path);
-    // parents must exist
-    var lookup, old_dir, new_dir;
-    // let the errors from non existent directories percolate up
-    lookup = FS.lookupPath(old_path, {
-      parent: true
-    });
-    old_dir = lookup.node;
-    lookup = FS.lookupPath(new_path, {
-      parent: true
-    });
-    new_dir = lookup.node;
-    if (!old_dir || !new_dir) throw new FS.ErrnoError(ENOENT);
-    // need to be part of the same mount
-    if (old_dir.mount !== new_dir.mount) {
-      throw new FS.ErrnoError(EXDEV);
-    }
-    // source must exist
-    var old_node = FS.lookupNode(old_dir, old_name);
-    // old path should not be an ancestor of the new path
-    var relative = PATH_FS.relative(old_path, new_dirname);
-    if (relative.charAt(0) !== ".") {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    // new path should not be an ancestor of the old path
-    relative = PATH_FS.relative(new_path, old_dirname);
-    if (relative.charAt(0) !== ".") {
-      throw new FS.ErrnoError(ENOTEMPTY);
-    }
-    // see if the new path already exists
-    var new_node;
-    try {
-      new_node = FS.lookupNode(new_dir, new_name);
-    } catch (e) {}
-    // early out if nothing needs to change
-    if (old_node === new_node) {
-      return;
-    }
-    // we'll need to delete the old entry
-    var isdir = FS.isDir(old_node.mode);
-    var errCode = FS.mayDelete(old_dir, old_name, isdir);
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    // need delete permissions if we'll be overwriting.
-    // need create permissions if new doesn't already exist.
-    errCode = new_node ? FS.mayDelete(new_dir, new_name, isdir) : FS.mayCreate(new_dir, new_name);
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    if (!old_dir.node_ops.rename) {
-      throw new FS.ErrnoError(EPERM);
-    }
-    if (FS.isMountpoint(old_node) || (new_node && FS.isMountpoint(new_node))) {
-      throw new FS.ErrnoError(EBUSY);
-    }
-    // if we are going to change the parent, check write permissions
-    if (new_dir !== old_dir) {
-      errCode = FS.nodePermissions(old_dir, "w");
-      if (errCode) {
-        throw new FS.ErrnoError(errCode);
-      }
-    }
-    // remove the node from the lookup hash
-    FS.hashRemoveNode(old_node);
-    // do the underlying fs rename
-    try {
-      old_dir.node_ops.rename(old_node, new_dir, new_name);
-      // The replaced node is stale now. Evict it only after the rename
-      // succeeded: backends like NODEFS report node.id as st_ino.
-      if (new_node) {
-        FS.hashRemoveNode(new_node);
-      }
-      // update old node (we do this here to avoid each backend
-      // needing to)
-      old_node.parent = new_dir;
-    } catch (e) {
-      throw e;
-    } finally {
-      // add the node back to the hash (in case node_ops.rename
-      // changed its name)
-      FS.hashAddNode(old_node);
-    }
-  },
-  rmdir(path) {
-    var lookup = FS.lookupPath(path, {
-      parent: true
-    });
-    var parent = lookup.node;
-    var name = PATH.basename(path);
-    var node = FS.lookupNode(parent, name);
-    var errCode = FS.mayDelete(parent, name, true);
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    if (!parent.node_ops.rmdir) {
-      throw new FS.ErrnoError(EPERM);
-    }
-    if (FS.isMountpoint(node)) {
-      throw new FS.ErrnoError(EBUSY);
-    }
-    parent.node_ops.rmdir(parent, name);
-    FS.destroyNode(node);
-  },
-  readdir(path) {
-    var lookup = FS.lookupPath(path, {
-      follow: true
-    });
-    var node = lookup.node;
-    var readdir = FS.checkOpExists(node.node_ops.readdir, ENOTDIR);
-    return readdir(node);
-  },
-  unlink(path) {
-    var lookup = FS.lookupPath(path, {
-      parent: true
-    });
-    var parent = lookup.node;
-    if (!parent) {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    var name = PATH.basename(path);
-    var node = FS.lookupNode(parent, name);
-    var errCode = FS.mayDelete(parent, name, false);
-    if (errCode) {
-      // According to POSIX, we should map EISDIR to EPERM, but
-      // we instead do what Linux does (and we must, as we use
-      // the musl linux libc).
-      throw new FS.ErrnoError(errCode);
-    }
-    if (!parent.node_ops.unlink) {
-      throw new FS.ErrnoError(EPERM);
-    }
-    if (FS.isMountpoint(node)) {
-      throw new FS.ErrnoError(EBUSY);
-    }
-    parent.node_ops.unlink(parent, name);
-    FS.destroyNode(node);
-  },
-  readlink(path) {
-    var lookup = FS.lookupPath(path);
-    var link = lookup.node;
-    if (!link) {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    if (!link.node_ops.readlink) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    return link.node_ops.readlink(link);
-  },
-  stat(path, dontFollow = false) {
-    var lookup = FS.lookupPath(path, {
-      follow: !dontFollow
-    });
-    var node = lookup.node;
-    var getattr = FS.checkOpExists(node.node_ops.getattr, EPERM);
-    return getattr(node);
-  },
-  fstat(fd) {
-    var stream = FS.getStreamChecked(fd);
-    var node = stream.node;
-    var getattr = stream.stream_ops.getattr;
-    var arg = getattr ? stream : node;
-    getattr ??= node.node_ops.getattr;
-    FS.checkOpExists(getattr, EPERM);
-    return getattr(arg);
-  },
-  lstat(path) {
-    return FS.stat(path, true);
-  },
-  doChmod(stream, node, mode, dontFollow = false) {
-    FS.doSetAttr(stream, node, {
-      mode: (mode & S_IALLUGO) | (node.mode & ~S_IALLUGO),
-      ctime: Date.now(),
-      dontFollow
-    });
-  },
-  chmod(path, mode, dontFollow = false) {
-    var node;
-    if (typeof path === "string") {
-      var lookup = FS.lookupPath(path, {
-        follow: !dontFollow
-      });
-      node = lookup.node;
-    } else {
-      node = path;
-    }
-    FS.doChmod(null, node, mode, dontFollow);
-  },
-  lchmod(path, mode) {
-    FS.chmod(path, mode, true);
-  },
-  fchmod(fd, mode) {
-    var stream = FS.getStreamChecked(fd);
-    FS.doChmod(stream, stream.node, mode, false);
-  },
-  doChown(stream, node, dontFollow = false) {
-    FS.doSetAttr(stream, node, {
-      timestamp: Date.now(),
-      dontFollow
-    });
-  },
-  chown(path, uid, gid, dontFollow = false) {
-    var node;
-    if (typeof path === "string") {
-      var lookup = FS.lookupPath(path, {
-        follow: !dontFollow
-      });
-      node = lookup.node;
-    } else {
-      node = path;
-    }
-    FS.doChown(null, node, dontFollow);
-  },
-  lchown(path, uid, gid) {
-    FS.chown(path, uid, gid, true);
-  },
-  fchown(fd, uid, gid) {
-    var stream = FS.getStreamChecked(fd);
-    FS.doChown(stream, stream.node, false);
-  },
-  doTruncate(stream, node, len) {
-    if (FS.isDir(node.mode)) {
-      throw new FS.ErrnoError(EISDIR);
-    }
-    if (!FS.isFile(node.mode)) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    var errCode = FS.nodePermissions(node, "w");
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    FS.doSetAttr(stream, node, {
-      size: len,
-      timestamp: Date.now()
-    });
-  },
-  truncate(path, len) {
-    if (len < 0) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    var node;
-    if (typeof path === "string") {
-      var lookup = FS.lookupPath(path, {
-        follow: true
-      });
-      node = lookup.node;
-    } else {
-      node = path;
-    }
-    FS.doTruncate(null, node, len);
-  },
-  ftruncate(fd, len) {
-    var stream = FS.getStreamChecked(fd);
-    if (len < 0 || (stream.flags & O_ACCMODE) === O_RDONLY) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    FS.doTruncate(stream, stream.node, len);
-  },
-  utime(path, atime, mtime, dontFollow = false) {
-    var lookup = FS.lookupPath(path, {
-      follow: !dontFollow
-    });
-    FS.doSetAttr(null, lookup.node, {
-      atime,
-      mtime,
-      dontFollow
-    });
-  },
-  open(path, flags, mode = S_IRUGO | S_IWUGO) {
-    if (path === "") {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    flags = FS_modeStringToFlags(flags);
-    if ((flags & O_CREAT)) {
-      mode = (mode & S_IALLUGO) | S_IFREG;
-    } else {
-      mode = 0;
-    }
-    var node;
-    var isDirPath;
-    if (typeof path === "object") {
-      node = path;
-    } else {
-      isDirPath = path.endsWith("/");
-      // noent_okay makes it so that if the final component of the path
-      // doesn't exist, lookupPath returns `node: undefined`. `path` will be
-      // updated to point to the target of all symlinks.
-      var lookup = FS.lookupPath(path, {
-        follow: !(flags & O_NOFOLLOW),
-        noent_okay: true
-      });
-      node = lookup.node;
-      path = lookup.path;
-    }
-    // perhaps we need to create the node
-    var created = false;
-    if ((flags & O_CREAT)) {
-      if (node) {
-        // if O_CREAT and O_EXCL are set, error out if the node already exists
-        if ((flags & O_EXCL)) {
-          throw new FS.ErrnoError(EEXIST);
-        }
-      } else if (isDirPath) {
-        throw new FS.ErrnoError(EISDIR);
-      } else {
-        // node doesn't exist, try to create it
-        // Ignore the permission bits here to ensure we can `open` this new
-        // file below. We use chmod below to apply the permissions once the
-        // file is open.
-        node = FS.mknod(path, mode | S_IRWXUGO, 0);
-        created = true;
-      }
-    }
-    if (!node) {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    // can't truncate a device
-    if (FS.isChrdev(node.mode)) {
-      flags &= ~O_TRUNC;
-    }
-    // if asked only for a directory, then this must be one
-    if ((flags & O_DIRECTORY) && !FS.isDir(node.mode)) {
-      throw new FS.ErrnoError(ENOTDIR);
-    }
-    // check permissions, if this is not a file we just created now (it is ok to
-    // create and write to a file with read-only permissions; it is read-only
-    // for later use)
-    if (!created) {
-      var errCode = FS.mayOpen(node, flags);
-      if (errCode) {
-        throw new FS.ErrnoError(errCode);
-      }
-    }
-    // do truncation if necessary
-    if ((flags & O_TRUNC) && !created) {
-      FS.truncate(node, 0);
-    }
-    // we've already handled these, don't pass down to the underlying vfs
-    flags &= ~(O_EXCL | O_TRUNC | O_NOFOLLOW);
-    // register the stream with the filesystem
-    var stream = FS.createStream({
-      node,
-      path: FS.getPath(node),
-      // we want the absolute path to the node
-      flags,
-      seekable: true,
-      position: 0,
-      stream_ops: node.stream_ops,
-      // used by the file family libc calls (fopen, fwrite, ferror, etc.)
-      ungotten: [],
-      error: false
-    });
-    // call the new stream's open function
-    if (stream.stream_ops.open) {
-      stream.stream_ops.open(stream);
-    }
-    if (created) {
-      FS.chmod(node, mode & S_IRWXUGO);
-    }
-    return stream;
-  },
-  close(stream) {
-    if (FS.isClosed(stream)) {
-      throw new FS.ErrnoError(EBADF);
-    }
-    if (stream.getdents) stream.getdents = null;
-    // free readdir state
-    // The fd is going away: wake anything waiting on it (poll/epoll) with
-    // POLLNVAL so a blocking wait unblocks and an epoll registration is evicted
-    // on its next derive. Only sockets/pipes/epoll ever carry a wait-queue, so
-    // for every other stream (incl. nodeless noderawfs stdio) this is a no-op.
-    stream.node?.notifyListeners(POLLNVAL);
-    try {
-      if (stream.stream_ops.close) {
-        stream.stream_ops.close(stream);
-      }
-    } catch (e) {
-      throw e;
-    } finally {
-      FS.closeStream(stream.fd);
-    }
-    stream.fd = null;
-  },
-  isClosed(stream) {
-    return stream.fd === null;
-  },
-  llseek(stream, offset, whence) {
-    if (FS.isClosed(stream)) {
-      throw new FS.ErrnoError(EBADF);
-    }
-    if (!stream.seekable || !stream.stream_ops.llseek) {
-      throw new FS.ErrnoError(ESPIPE);
-    }
-    if (whence != SEEK_SET && whence != SEEK_CUR && whence != SEEK_END) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    stream.position = stream.stream_ops.llseek(stream, offset, whence);
-    stream.ungotten = [];
-    return stream.position;
-  },
-  read(stream, buffer, offset, length, position = undefined) {
-    if (length < 0 || position < 0) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    if (FS.isClosed(stream)) {
-      throw new FS.ErrnoError(EBADF);
-    }
-    if ((stream.flags & O_ACCMODE) === O_WRONLY) {
-      throw new FS.ErrnoError(EBADF);
-    }
-    if (FS.isDir(stream.node.mode)) {
-      throw new FS.ErrnoError(EISDIR);
-    }
-    if (!stream.stream_ops.read) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    var seeking = typeof position !== "undefined";
-    if (!seeking) {
-      position = stream.position;
-    } else if (!stream.seekable) {
-      throw new FS.ErrnoError(ESPIPE);
-    }
-    var bytesRead = stream.stream_ops.read(stream, buffer, offset, length, position);
-    if (!seeking) stream.position += bytesRead;
-    return bytesRead;
-  },
-  write(stream, buffer, offset, length, position = undefined, canOwn = undefined) {
-    if (length < 0 || position < 0) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    if (FS.isClosed(stream)) {
-      throw new FS.ErrnoError(EBADF);
-    }
-    if ((stream.flags & O_ACCMODE) === O_RDONLY) {
-      throw new FS.ErrnoError(EBADF);
-    }
-    if (FS.isDir(stream.node.mode)) {
-      throw new FS.ErrnoError(EISDIR);
-    }
-    if (!stream.stream_ops.write) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    if (stream.seekable && stream.flags & O_APPEND) {
-      // seek to the end before writing in append mode
-      FS.llseek(stream, 0, SEEK_END);
-    }
-    var seeking = typeof position !== "undefined";
-    if (!seeking) {
-      position = stream.position;
-    } else if (!stream.seekable) {
-      throw new FS.ErrnoError(ESPIPE);
-    }
-    var bytesWritten = stream.stream_ops.write(stream, buffer, offset, length, position, canOwn);
-    if (!seeking) stream.position += bytesWritten;
-    return bytesWritten;
-  },
-  mmap(stream, length, position, prot, flags) {
-    // User requests writing to file (prot & PROT_WRITE != 0).
-    // Checking if we have permissions to write to the file unless
-    // MAP_PRIVATE flag is set. According to POSIX spec it is possible
-    // to write to file opened in read-only mode with MAP_PRIVATE flag,
-    // as all modifications will be visible only in the memory of
-    // the current process.
-    if ((prot & PROT_WRITE) && !(flags & MAP_PRIVATE) && (stream.flags & O_ACCMODE) !== O_RDWR) {
-      throw new FS.ErrnoError(EACCES);
-    }
-    if ((stream.flags & O_ACCMODE) === O_WRONLY) {
-      throw new FS.ErrnoError(EACCES);
-    }
-    if (!stream.stream_ops.mmap) {
-      throw new FS.ErrnoError(ENODEV);
-    }
-    if (!length) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    return stream.stream_ops.mmap(stream, length, position, prot, flags);
-  },
-  msync(stream, buffer, offset, length, mmapFlags) {
-    if (!stream.stream_ops.msync) {
-      return 0;
-    }
-    return stream.stream_ops.msync(stream, buffer, offset, length, mmapFlags);
-  },
-  ioctl(stream, cmd, arg) {
-    if (!stream.stream_ops.ioctl) {
-      throw new FS.ErrnoError(ENOTTY);
-    }
-    return stream.stream_ops.ioctl(stream, cmd, arg);
-  },
-  readFile(path, opts = {}) {
-    opts.flags ??= O_RDONLY;
-    opts.encoding ??= "binary";
-    if (opts.encoding !== "utf8" && opts.encoding !== "binary") {
-      abort(`Invalid encoding type "${opts.encoding}"`);
-    }
-    var stream = FS.open(path, opts.flags);
-    var stat = FS.stat(path);
-    var length = stat.size;
-    var buf = new Uint8Array(length);
-    FS.read(stream, buf, 0, length, 0);
-    if (opts.encoding === "utf8") {
-      buf = UTF8ArrayToString(buf);
-    }
-    FS.close(stream);
-    return buf;
-  },
-  writeFile(path, data, opts = {}) {
-    opts.flags ??= O_TRUNC | O_CREAT | O_WRONLY;
-    var stream = FS.open(path, opts.flags, opts.mode);
-    data = FS_fileDataToTypedArray(data);
-    FS.write(stream, data, 0, data.byteLength, undefined, opts.canOwn);
-    FS.close(stream);
-  },
-  cwd: () => FS.currentPath,
-  chdir(path) {
-    var lookup = FS.lookupPath(path, {
-      follow: true
-    });
-    if (lookup.node === null) {
-      throw new FS.ErrnoError(ENOENT);
-    }
-    if (!FS.isDir(lookup.node.mode)) {
-      throw new FS.ErrnoError(ENOTDIR);
-    }
-    var errCode = FS.nodePermissions(lookup.node, "x");
-    if (errCode) {
-      throw new FS.ErrnoError(errCode);
-    }
-    FS.currentPath = lookup.path;
-  },
-  createDefaultDirectories() {
-    FS.mkdir("/tmp");
-    FS.mkdir("/home");
-    FS.mkdir("/home/web_user");
-  },
-  createDefaultDevices() {
-    // create /dev
-    FS.mkdir("/dev");
-    // setup /dev/null
-    FS.registerDevice(FS.makedev(1, 3), {
-      read: () => 0,
-      write: (stream, buffer, offset, length, pos) => length,
-      llseek: () => 0
-    });
-    FS.mkdev("/dev/null", FS.makedev(1, 3));
-    // setup /dev/tty and /dev/tty1
-    // stderr needs to print output using err() rather than out()
-    // so we register a second tty just for it.
-    TTY.register(FS.makedev(5, 0), TTY.default_tty_ops);
-    TTY.register(FS.makedev(6, 0), TTY.default_tty1_ops);
-    FS.mkdev("/dev/tty", FS.makedev(5, 0));
-    FS.mkdev("/dev/tty1", FS.makedev(6, 0));
-    // setup /dev/[u]random
-    // use a buffer to avoid overhead of individual crypto calls per byte
-    var randomBuffer = new Uint8Array(1024), randomLeft = 0;
-    var randomByte = () => {
-      if (!randomLeft) {
-        randomFill(randomBuffer);
-        randomLeft = randomBuffer.byteLength;
-      }
-      return randomBuffer[--randomLeft];
-    };
-    FS.createDevice("/dev", "random", randomByte);
-    FS.createDevice("/dev", "urandom", randomByte);
-    // we're not going to emulate the actual shm device,
-    // just create the tmp dirs that reside in it commonly
-    FS.mkdir("/dev/shm");
-    FS.mkdir("/dev/shm/tmp");
-  },
-  createSpecialDirectories() {
-    // create /proc/self/fd which allows /proc/self/fd/6 => readlink gives the
-    // name of the stream for fd 6 (see test_unistd_ttyname)
-    FS.mkdir("/proc");
-    var proc_self = FS.mkdir("/proc/self");
-    FS.mkdir("/proc/self/fd");
-    FS.mount({
-      mount() {
-        var node = FS.createNode(proc_self, "fd", S_IFDIR | S_IRWXUGO, S_IXUGO);
-        node.stream_ops = {
-          llseek: MEMFS.stream_ops.llseek
-        };
-        node.node_ops = {
-          lookup(parent, name) {
-            var fd = +name;
-            var stream = FS.getStreamChecked(fd);
-            var ret = {
-              parent: null,
-              mount: {
-                mountpoint: "fake"
-              },
-              node_ops: {
-                readlink: () => stream.path
-              },
-              id: fd + 1
-            };
-            ret.parent = ret;
-            // make it look like a simple root node
-            return ret;
-          },
-          readdir() {
-            return Array.from(FS.streams.entries()).filter(([k, v]) => v).map(([k, v]) => k.toString());
-          }
-        };
-        return node;
-      }
-    }, {}, "/proc/self/fd");
-  },
-  createStandardStreams(input, output, error) {
-    // TODO deprecate the old functionality of a single
-    // input / output callback and that utilizes FS.createDevice
-    // and instead require a unique set of stream ops
-    // by default, we symlink the standard streams to the
-    // default tty devices. however, if the standard streams
-    // have been overwritten we create a unique device for
-    // them instead.
-    if (input) {
-      FS.createDevice("/dev", "stdin", input);
-    } else {
-      FS.symlink("/dev/tty", "/dev/stdin");
-    }
-    if (output) {
-      FS.createDevice("/dev", "stdout", null, output);
-    } else {
-      FS.symlink("/dev/tty", "/dev/stdout");
-    }
-    if (error) {
-      FS.createDevice("/dev", "stderr", null, error);
-    } else {
-      FS.symlink("/dev/tty1", "/dev/stderr");
-    }
-    // open default streams for the stdin, stdout and stderr devices
-    var stdin = FS.open("/dev/stdin", O_RDONLY);
-    var stdout = FS.open("/dev/stdout", O_WRONLY);
-    var stderr = FS.open("/dev/stderr", O_WRONLY);
-  },
-  staticInit() {
-    FS.nameTable.length = 4096;
-    FS.mount(MEMFS, {}, "/");
-    FS.createDefaultDirectories();
-    FS.createDefaultDevices();
-    FS.createSpecialDirectories();
-  },
-  init(input = undefined, output = undefined, error = undefined) {
-    FS.initialized = true;
-    // Allow Module.stdin etc. to provide defaults, if none explicitly passed to us here
-    input ??= Module["stdin"];
-    output ??= Module["stdout"];
-    error ??= Module["stderr"];
-    FS.createStandardStreams(input, output, error);
-  },
-  quit() {
-    FS.initialized = false;
-    // force-flush all streams, so we get musl std streams printed out
-    // close all of our streams
-    for (var stream of FS.streams) {
-      if (stream) {
-        FS.close(stream);
-      }
-    }
-  },
-  analyzePath(path, dontResolveLastLink = false) {
-    // operate from within the context of the symlink's target
-    try {
-      var lookup = FS.lookupPath(path, {
-        follow: !dontResolveLastLink
-      });
-      path = lookup.path;
-    } catch (e) {}
-    var ret = {
-      isRoot: false,
-      exists: false,
-      error: 0,
-      name: null,
-      path: null,
-      object: null,
-      parentExists: false,
-      parentPath: null,
-      parentObject: null
-    };
-    try {
-      var lookup = FS.lookupPath(path, {
-        parent: true
-      });
-      ret.parentExists = true;
-      ret.parentPath = lookup.path;
-      ret.parentObject = lookup.node;
-      ret.name = PATH.basename(path);
-      lookup = FS.lookupPath(path, {
-        follow: !dontResolveLastLink
-      });
-      ret.exists = true;
-      ret.path = lookup.path;
-      ret.object = lookup.node;
-      ret.name = lookup.node.name;
-      ret.isRoot = lookup.path === "/";
-    } catch (e) {
-      ret.error = e.errno;
-    }
-    return ret;
-  },
-  createPath(parent, path, canRead = undefined, canWrite = undefined) {
-    parent = typeof parent === "string" ? parent : FS.getPath(parent);
-    var parts = path.split("/").reverse();
-    while (parts.length) {
-      var part = parts.pop();
-      if (!part) continue;
-      var current = PATH.join2(parent, part);
-      try {
-        FS.mkdir(current);
-      } catch (e) {
-        if (e.errno != EEXIST) throw e;
-      }
-      parent = current;
-    }
-    return current;
-  },
-  createFile(parent, name, properties, canRead = undefined, canWrite = undefined) {
-    var path = PATH.join2(typeof parent === "string" ? parent : FS.getPath(parent), name);
-    var mode = FS_getMode(canRead, canWrite);
-    return FS.create(path, mode);
-  },
-  createDataFile(parent, name, data = undefined, canRead = undefined, canWrite = undefined, canOwn = undefined) {
-    var path = name;
-    if (parent) {
-      parent = typeof parent === "string" ? parent : FS.getPath(parent);
-      path = name ? PATH.join2(parent, name) : parent;
-    }
-    var mode = FS_getMode(canRead, canWrite);
-    var node = FS.create(path, mode);
-    if (data) {
-      data = FS_fileDataToTypedArray(data);
-      // make sure we can write to the file
-      FS.chmod(node, mode | S_IWUGO);
-      var stream = FS.open(node, O_TRUNC | O_CREAT | O_WRONLY);
-      FS.write(stream, data, 0, data.length, 0, canOwn);
-      FS.close(stream);
-      FS.chmod(node, mode);
-    }
-  },
-  createDevice(parent, name, input = undefined, output = undefined) {
-    var path = PATH.join2(typeof parent === "string" ? parent : FS.getPath(parent), name);
-    var mode = FS_getMode(!!input, !!output);
-    FS.createDevice.major ??= 64;
-    var dev = FS.makedev(FS.createDevice.major++, 0);
-    // Create a fake device that a set of stream ops to emulate
-    // the old behavior.
-    FS.registerDevice(dev, {
-      open(stream) {
-        stream.seekable = false;
-      },
-      close(stream) {
-        // flush any pending line data
-        if (output?.buffer?.length) {
-          output(10);
-        }
-      },
-      read(stream, buffer, offset, length, pos) {
-        var bytesRead = 0;
-        for (var i = 0; i < length; i++) {
-          var result;
-          try {
-            result = input();
-          } catch (e) {
-            throw new FS.ErrnoError(EIO);
-          }
-          if (result === undefined && !bytesRead) {
-            throw new FS.ErrnoError(EAGAIN);
-          }
-          if (result === null || result === undefined) break;
-          bytesRead++;
-          buffer[offset + i] = result;
-        }
-        if (bytesRead) {
-          stream.node.atime = Date.now();
-        }
-        return bytesRead;
-      },
-      write(stream, buffer, offset, length, pos) {
-        for (var i = 0; i < length; i++) {
-          try {
-            output(buffer[offset + i]);
-          } catch (e) {
-            throw new FS.ErrnoError(EIO);
-          }
-        }
-        if (length) {
-          stream.node.mtime = stream.node.ctime = Date.now();
-        }
-        return i;
-      }
-    });
-    return FS.mkdev(path, mode, dev);
-  },
-  forceLoadFile(obj) {
-    if (obj.isDevice || obj.isFolder || obj.link || obj.contents) return true;
-    if (globalThis.XMLHttpRequest) {
-      abort("Lazy loading should have been performed (contents set) in createLazyFile, but it was not. Lazy loading only works in web workers. Use --embed-file or --preload-file in emcc on the main thread.");
-    } else {
-      // Command-line.
-      try {
-        obj.contents = readBinary(obj.url);
-      } catch (e) {
-        throw new FS.ErrnoError(EIO);
-      }
-    }
-  },
-  createLazyFile(parent, name, url, canRead = undefined, canWrite = undefined) {
-    // Lazy chunked Uint8Array (implements get and length from Uint8Array).
-    // Actual getting is abstracted away for eventual reuse.
-    class LazyUint8Array {
-      lengthKnown=false;
-      chunks=[];
-      // Loaded chunks. Index is the chunk number
-      get(idx) {
-        if (idx > this.length - 1 || idx < 0) {
-          return undefined;
-        }
-        var chunkOffset = idx % this.chunkSize;
-        var chunkNum = (idx / this.chunkSize) | 0;
-        return this.getter(chunkNum)[chunkOffset];
-      }
-      setDataGetter(getter) {
-        this.getter = getter;
-      }
-      cacheLength() {
-        // Find length
-        var xhr = new XMLHttpRequest;
-        xhr.open("HEAD", url, false);
-        xhr.send(null);
-        if (!(xhr.status >= 200 && xhr.status < 300 || xhr.status === 304)) abort(`Couldn't load ${url}. Status: ${xhr.status}`);
-        var datalength = Number(xhr.getResponseHeader("Content-length"));
-        var header;
-        var hasByteServing = (header = xhr.getResponseHeader("Accept-Ranges")) && header === "bytes";
-        var usesGzip = (header = xhr.getResponseHeader("Content-Encoding")) && header === "gzip";
-        var chunkSize = 1024 * 1024;
-        // Chunk size in bytes
-        if (!hasByteServing) chunkSize = datalength;
-        // Function to get a range from the remote URL.
-        var doXHR = (from, to) => {
-          if (from > to) abort(`invalid range (${from}, ${to}) or no bytes requested!`);
-          if (to > datalength - 1) abort(`only ${datalength} bytes available! programmer error!`);
-          // TODO: Use mozResponseArrayBuffer, responseStream, etc. if available.
-          var xhr = new XMLHttpRequest;
-          xhr.open("GET", url, false);
-          if (datalength !== chunkSize) xhr.setRequestHeader("Range", `bytes=${from}-${to}`);
-          // Some hints to the browser that we want binary data.
-          xhr.responseType = "arraybuffer";
-          if (xhr.overrideMimeType) {
-            xhr.overrideMimeType("text/plain; charset=x-user-defined");
-          }
-          xhr.send(null);
-          if (!(xhr.status >= 200 && xhr.status < 300 || xhr.status === 304)) abort(`Couldn't load ${url}. Status: ${xhr.status}`);
-          if (xhr.response !== undefined) {
-            return new Uint8Array(/** @type{Array<number>} */ (xhr.response || []));
-          }
-          return intArrayFromString(xhr.responseText ?? "", true);
-        };
-        var lazyArray = this;
-        lazyArray.setDataGetter(chunkNum => {
-          var start = chunkNum * chunkSize;
-          var end = (chunkNum + 1) * chunkSize - 1;
-          // including this byte
-          end = Math.min(end, datalength - 1);
-          // if datalength-1 is selected, this is the last block
-          if (typeof lazyArray.chunks[chunkNum] === "undefined") {
-            lazyArray.chunks[chunkNum] = doXHR(start, end);
-          }
-          if (typeof lazyArray.chunks[chunkNum] === "undefined") abort("doXHR failed!");
-          return lazyArray.chunks[chunkNum];
-        });
-        if (usesGzip || !datalength) {
-          // if the server uses gzip or doesn't supply the length, we have to download the whole file to get the (uncompressed) length
-          chunkSize = datalength = 1;
-          // this will force getter(0)/doXHR do download the whole file
-          datalength = this.getter(0).length;
-          chunkSize = datalength;
-          out("LazyFiles on gzip forces download of the whole file when length is accessed");
-        }
-        this._length = datalength;
-        this._chunkSize = chunkSize;
-        this.lengthKnown = true;
-      }
-      get length() {
-        if (!this.lengthKnown) {
-          this.cacheLength();
-        }
-        return this._length;
-      }
-      get chunkSize() {
-        if (!this.lengthKnown) {
-          this.cacheLength();
-        }
-        return this._chunkSize;
-      }
-    }
-    if (globalThis.XMLHttpRequest) {
-      if (!ENVIRONMENT_IS_WORKER) abort("Cannot do synchronous binary XHRs outside webworkers in modern browsers. Use --embed-file or --preload-file in emcc");
-      var lazyArray = new LazyUint8Array;
-      var properties = {
-        isDevice: false,
-        contents: lazyArray
-      };
-    } else {
-      var properties = {
-        isDevice: false,
-        url
-      };
-    }
-    var node = FS.createFile(parent, name, properties, canRead, canWrite);
-    // This is a total hack, but I want to get this lazy file code out of the
-    // core of MEMFS. If we want to keep this lazy file concept I feel it should
-    // be its own thin LAZYFS proxying calls to MEMFS.
-    if (properties.contents) {
-      node.contents = properties.contents;
-    } else if (properties.url) {
-      node.contents = null;
-      node.url = properties.url;
-    }
-    // Add a function that defers querying the file size until it is asked the first time.
-    Object.defineProperties(node, {
-      usedBytes: {
-        get: function() {
-          return this.contents.length;
-        }
-      }
-    });
-    // override each stream op with one that tries to force load the lazy file first
-    var stream_ops = {};
-    for (const [key, fn] of Object.entries(node.stream_ops)) {
-      stream_ops[key] = (...args) => {
-        FS.forceLoadFile(node);
-        return fn(...args);
-      };
-    }
-    function writeChunks(stream, buffer, offset, length, position) {
-      var contents = stream.node.contents;
-      if (position >= contents.length) return 0;
-      var size = Math.min(contents.length - position, length);
-      if (contents.slice) {
-        // normal array
-        for (var i = 0; i < size; i++) {
-          buffer[offset + i] = contents[position + i];
-        }
-      } else {
-        for (var i = 0; i < size; i++) {
-          // LazyUint8Array from sync binary XHR
-          buffer[offset + i] = contents.get(position + i);
-        }
-      }
-      return size;
-    }
-    // use a custom read function
-    stream_ops.read = (stream, buffer, offset, length, position) => {
-      FS.forceLoadFile(node);
-      return writeChunks(stream, buffer, offset, length, position);
-    };
-    // use a custom mmap function
-    stream_ops.mmap = (stream, length, position, prot, flags) => {
-      FS.forceLoadFile(node);
-      var ptr = mmapAlloc(length);
-      if (!ptr) {
-        throw new FS.ErrnoError(ENOMEM);
-      }
-      writeChunks(stream, (growMemViews(), HEAP8), ptr, length, position);
-      return {
-        ptr,
-        allocated: true
-      };
-    };
-    node.stream_ops = stream_ops;
-    return node;
-  }
-};
-
-const AF_INET = 2;
-
-const EAFNOSUPPORT = 5;
-
-const EALREADY = 7;
-
-const ECONNREFUSED = 14;
-
-const EDESTADDRREQ = 17;
-
-const EHOSTUNREACH = 23;
-
-const EISCONN = 30;
-
-const ENOTCONN = 53;
-
-const EOPNOTSUPP = 138;
-
-const EPROTONOSUPPORT = 66;
-
-var ERRNO_CODES = {
-  "EPERM": 63,
-  "ENOENT": 44,
-  "ESRCH": 71,
-  "EINTR": 27,
-  "EIO": 29,
-  "ENXIO": 60,
-  "E2BIG": 1,
-  "ENOEXEC": 45,
-  "EBADF": 8,
-  "ECHILD": 12,
-  "EAGAIN": 6,
-  "EWOULDBLOCK": 6,
-  "ENOMEM": 48,
-  "EACCES": 2,
-  "EFAULT": 21,
-  "ENOTBLK": 105,
-  "EBUSY": 10,
-  "EEXIST": 20,
-  "EXDEV": 75,
-  "ENODEV": 43,
-  "ENOTDIR": 54,
-  "EISDIR": 31,
-  "EINVAL": 28,
-  "ENFILE": 41,
-  "EMFILE": 33,
-  "ENOTTY": 59,
-  "ETXTBSY": 74,
-  "EFBIG": 22,
-  "ENOSPC": 51,
-  "ESPIPE": 70,
-  "EROFS": 69,
-  "EMLINK": 34,
-  "EPIPE": 64,
-  "EDOM": 18,
-  "ERANGE": 68,
-  "ENOMSG": 49,
-  "EIDRM": 24,
-  "ECHRNG": 106,
-  "EL2NSYNC": 156,
-  "EL3HLT": 107,
-  "EL3RST": 108,
-  "ELNRNG": 109,
-  "EUNATCH": 110,
-  "ENOCSI": 111,
-  "EL2HLT": 112,
-  "EDEADLK": 16,
-  "ENOLCK": 46,
-  "EBADE": 113,
-  "EBADR": 114,
-  "EXFULL": 115,
-  "ENOANO": 104,
-  "EBADRQC": 103,
-  "EBADSLT": 102,
-  "EDEADLOCK": 16,
-  "EBFONT": 101,
-  "ENOSTR": 100,
-  "ENODATA": 116,
-  "ETIME": 117,
-  "ENOSR": 118,
-  "ENONET": 119,
-  "ENOPKG": 120,
-  "EREMOTE": 121,
-  "ENOLINK": 47,
-  "EADV": 122,
-  "ESRMNT": 123,
-  "ECOMM": 124,
-  "EPROTO": 65,
-  "EMULTIHOP": 36,
-  "EDOTDOT": 125,
-  "EBADMSG": 9,
-  "ENOTUNIQ": 126,
-  "EBADFD": 127,
-  "EREMCHG": 128,
-  "ELIBACC": 129,
-  "ELIBBAD": 130,
-  "ELIBSCN": 131,
-  "ELIBMAX": 132,
-  "ELIBEXEC": 133,
-  "ENOSYS": 52,
-  "ENOTEMPTY": 55,
-  "ENAMETOOLONG": 37,
-  "ELOOP": 32,
-  "EOPNOTSUPP": 138,
-  "EPFNOSUPPORT": 139,
-  "ECONNRESET": 15,
-  "ENOBUFS": 42,
-  "EAFNOSUPPORT": 5,
-  "EPROTOTYPE": 67,
-  "ENOTSOCK": 57,
-  "ENOPROTOOPT": 50,
-  "ESHUTDOWN": 140,
-  "ECONNREFUSED": 14,
-  "EADDRINUSE": 3,
-  "ECONNABORTED": 13,
-  "ENETUNREACH": 40,
-  "ENETDOWN": 38,
-  "ETIMEDOUT": 73,
-  "EHOSTDOWN": 142,
-  "EHOSTUNREACH": 23,
-  "EINPROGRESS": 26,
-  "EALREADY": 7,
-  "EDESTADDRREQ": 17,
-  "EMSGSIZE": 35,
-  "EPROTONOSUPPORT": 66,
-  "ESOCKTNOSUPPORT": 137,
-  "EADDRNOTAVAIL": 4,
-  "ENETRESET": 39,
-  "EISCONN": 30,
-  "ENOTCONN": 53,
-  "ETOOMANYREFS": 141,
-  "EUSERS": 136,
-  "EDQUOT": 19,
-  "ESTALE": 72,
-  "ENOTSUP": 138,
-  "ENOMEDIUM": 148,
-  "EILSEQ": 25,
-  "EOVERFLOW": 61,
-  "ECANCELED": 11,
-  "ENOTRECOVERABLE": 56,
-  "EOWNERDEAD": 62,
-  "ESTRPIPE": 135
-};
-
-const FIONBIO = 21537;
-
-const FIONREAD = 21531;
-
-const IPPROTO_TCP = 6;
-
-const O_NONBLOCK = 2048;
-
-const POLLERR = 8;
-
-const POLLHUP = 16;
-
-const POLLIN = 1;
-
-const POLLOUT = 4;
-
-const POLLRDHUP = 8192;
-
-const POLLRDNORM = 64;
-
-const SOCK_CLOEXEC = 524288;
-
-const SOCK_DGRAM = 2;
-
-const SOCK_NONBLOCK = 2048;
-
-const SOCK_STREAM = 1;
-
-var SOCKFS = {
-  websocketArgs: {},
-  callbacks: {},
-  on(event, callback) {
-    SOCKFS.callbacks[event] = callback;
-  },
-  emit(event, param) {
-    SOCKFS.callbacks[event]?.(param);
-    // Bridge socket readiness into the inode wait-queue (poll/epoll). The
-    // 'error' event carries [fd, ...]; the rest carry the fd directly.
-    var fd = event === "error" ? param[0] : param;
-    var flags = {
-      "message": POLLRDNORM | POLLIN,
-      "open": POLLOUT,
-      "connection": POLLRDNORM | POLLIN,
-      "close": POLLIN | POLLHUP,
-      "error": POLLERR
-    }[event];
-    // 'listen' has no readiness mapping; skip it.
-    if (flags) FS.getStream(fd)?.node.notifyListeners(flags);
-  },
-  mount(mount) {
-    // The incoming Module['websocket'] can be used for configuring 
-    // subprotocol/url, etc
-    SOCKFS.websocketArgs = Module["websocket"] || {};
-    // Add the Event registration mechanism to the exported websocket configuration
-    // object so we can register network callbacks from native JavaScript too.
-    // For more documentation see system/include/emscripten/emscripten.h
-    (Module["websocket"] ??= {})["on"] = SOCKFS.on;
-    return FS.createNode(null, "/", S_IFDIR | S_IRWXUGO, 0);
-  },
-  createSocket(family, type, protocol) {
-    if (family != AF_INET) {
-      throw new FS.ErrnoError(EAFNOSUPPORT);
-    }
-    var flags = O_RDWR;
-    type &= ~(SOCK_CLOEXEC | SOCK_NONBLOCK);
-    // SOCK_CLOEXEC makes no sense for a single process.
-    // Emscripten only supports SOCK_STREAM and SOCK_DGRAM
-    if (type != SOCK_STREAM && type != SOCK_DGRAM) {
-      throw new FS.ErrnoError(EINVAL);
-    }
-    var streaming = type == SOCK_STREAM;
-    // The IPPROTO_TCP protocol guard only applies to INET stream sockets; unix
-    // stream sockets use protocol 0.
-    if (streaming && protocol && protocol != IPPROTO_TCP) {
-      throw new FS.ErrnoError(EPROTONOSUPPORT);
-    }
-    // create our internal socket structure
-    var sock = {
-      family,
-      type,
-      protocol,
-      server: null,
-      error: null,
-      // Used in getsockopt for SOL_SOCKET/SO_ERROR test
-      peers: new Map,
-      pending: [],
-      recv_queue: [],
-      sock_ops: SOCKFS.websocket_sock_ops
-    };
-    // create the filesystem node to store the socket structure
-    var name = SOCKFS.nextname();
-    var node = FS.createNode(SOCKFS.root, name, S_IFSOCK, 0);
-    node.sock = sock;
-    // and the wrapping stream that enables library functions such
-    // as read and write to indirectly interact with the socket
-    var stream = FS.createStream({
-      path: name,
-      node,
-      flags,
-      seekable: false,
-      stream_ops: SOCKFS.stream_ops
-    });
-    // map the new stream to the socket structure (sockets have a 1:1
-    // relationship with a stream)
-    sock.stream = stream;
-    return sock;
-  },
-  getSocket(fd) {
-    var stream = FS.getStream(fd);
-    if (!stream || !FS.isSocket(stream.node.mode)) {
-      return null;
-    }
-    return stream.node.sock;
-  },
-  stream_ops: {
-    getattr(stream) {
-      var node = stream.node;
-      return {
-        dev: 1,
-        ino: node.id,
-        mode: S_IFSOCK | S_IRWXUGO,
-        nlink: 1,
-        uid: 0,
-        gid: 0,
-        rdev: 0,
-        size: 0,
-        atime: new Date(0),
-        mtime: new Date(0),
-        ctime: new Date(0),
-        blksize: 4096,
-        blocks: 0
-      };
-    },
-    poll(stream) {
-      var sock = stream.node.sock;
-      return sock.sock_ops.poll(sock);
-    },
-    ioctl(stream, request, varargs) {
-      var sock = stream.node.sock;
-      return sock.sock_ops.ioctl(sock, request, varargs);
-    },
-    read(stream, buffer, offset, length, position) {
-      var sock = stream.node.sock;
-      var msg = sock.sock_ops.recvmsg(sock, length);
-      if (!msg) {
-        // socket is closed
-        return 0;
-      }
-      buffer.set(msg.buffer, offset);
-      return msg.buffer.length;
-    },
-    write(stream, buffer, offset, length, position) {
-      var sock = stream.node.sock;
-      return sock.sock_ops.sendmsg(sock, buffer, offset, length);
-    },
-    close(stream) {
-      var sock = stream.node.sock;
-      sock.sock_ops.close(sock);
-    }
-  },
-  nextname() {
-    if (!SOCKFS.nextname.current) {
-      SOCKFS.nextname.current = 0;
-    }
-    return `socket[${SOCKFS.nextname.current++}]`;
-  },
-  websocket_sock_ops: {
-    createPeer(sock, addr, port = undefined) {
-      var ws;
-      if (typeof addr === "object") {
-        ws = addr;
-        addr = null;
-        port = null;
-      }
-      if (ws) {
-        // for sockets that've already connected (e.g. we're the server)
-        // we can inspect the _socket property for the address
-        if (ws._socket) {
-          addr = ws._socket.remoteAddress;
-          port = ws._socket.remotePort;
-        } else {
-          var result = /ws[s]?:\/\/([^:]+):(\d+)/.exec(ws.url);
-          if (!result) {
-            throw new Error("WebSocket URL must be in the format ws(s)://address:port");
-          }
-          addr = result[1];
-          port = parseInt(result[2], 10);
-        }
-      } else {
-        // create the actual websocket object and connect
-        try {
-          // The default value is 'ws://' the replace is needed because the compiler replaces '//' comments with '#'
-          // comments without checking context, so we'd end up with ws:#, the replace swaps the '#' for '//' again.
-          var url = "ws://".replace("#", "//");
-          // Make the WebSocket subprotocol (Sec-WebSocket-Protocol) default to binary if no configuration is set.
-          var subProtocols = "binary";
-          // The default value is 'binary'
-          // The default WebSocket options
-          var opts = undefined;
-          // Fetch runtime WebSocket URL config.
-          if (SOCKFS.websocketArgs["url"]) {
-            url = SOCKFS.websocketArgs["url"];
-          }
-          // Fetch runtime WebSocket subprotocol config.
-          if (SOCKFS.websocketArgs["subprotocol"]) {
-            subProtocols = SOCKFS.websocketArgs["subprotocol"];
-          } else if (SOCKFS.websocketArgs["subprotocol"] === null) {
-            subProtocols = "null";
-          }
-          if (url === "ws://" || url === "wss://") {
-            // Is the supplied URL config just a prefix, if so complete it.
-            var parts = addr.split("/");
-            url = url + parts[0] + ":" + port + "/" + parts.slice(1).join("/");
-          }
-          if (subProtocols !== "null") {
-            // The regex trims the string (removes spaces at the beginning and end), then splits the string by
-            // <any space>,<any space> into an Array. Whitespace removal is important for Websockify and ws.
-            subProtocols = subProtocols.replace(/^ +| +$/g, "").split(/ *, */);
-            opts = subProtocols;
-          }
-          // If node we use the ws library.
-          var WebSocketConstructor;
-          if (ENVIRONMENT_IS_NODE) {
-            WebSocketConstructor = /** @type{(typeof WebSocket)} */ (require("ws"));
-          } else {
-            WebSocketConstructor = WebSocket;
-          }
-          ws = new WebSocketConstructor(url, opts);
-          ws.binaryType = "arraybuffer";
-        } catch (e) {
-          throw new FS.ErrnoError(EHOSTUNREACH);
-        }
-      }
-      var peer = {
-        addr,
-        port,
-        socket: ws,
-        msg_send_queue: []
-      };
-      SOCKFS.websocket_sock_ops.addPeer(sock, peer);
-      SOCKFS.websocket_sock_ops.handlePeerEvents(sock, peer);
-      // if this is a bound dgram socket, send the port number first to allow
-      // us to override the ephemeral port reported to us by remotePort on the
-      // remote end.
-      if (sock.type === SOCK_DGRAM && typeof sock.sport !== "undefined") {
-        peer.msg_send_queue.push(new Uint8Array([ 255, 255, 255, 255, "p".charCodeAt(0), "o".charCodeAt(0), "r".charCodeAt(0), "t".charCodeAt(0), ((sock.sport & 65280) >> 8), (sock.sport & 255) ]));
-      }
-      return peer;
-    },
-    getPeer(sock, addr, port) {
-      return sock.peers.get(addr + ":" + port);
-    },
-    addPeer(sock, peer) {
-      sock.peers.set(peer.addr + ":" + peer.port, peer);
-    },
-    removePeer(sock, peer) {
-      sock.peers.delete(peer.addr + ":" + peer.port);
-    },
-    handlePeerEvents(sock, peer) {
-      var first = true;
-      function handleOpen() {
-        sock.connecting = false;
-        SOCKFS.emit("open", sock.stream.fd);
-        try {
-          var queued = peer.msg_send_queue.shift();
-          while (queued) {
-            peer.socket.send(queued);
-            queued = peer.msg_send_queue.shift();
-          }
-        } catch (e) {
-          // not much we can do here in the way of proper error handling as we've already
-          // lied and said this data was sent. shut it down.
-          peer.socket.close();
-        }
-      }
-      function handleMessage(data) {
-        if (typeof data === "string") {
-          var encoder = new TextEncoder;
-          // should be utf-8
-          data = encoder.encode(data);
-        } else {
-          if (data.byteLength == 0) {
-            // An empty ArrayBuffer will emit a pseudo disconnect event
-            // as recv/recvmsg will return zero which indicates that a socket
-            // has performed a shutdown although the connection has not been disconnected yet.
-            return;
-          }
-          data = new Uint8Array(data);
-        }
-        // if this is the port message, override the peer's port with it
-        var wasfirst = first;
-        first = false;
-        if (wasfirst && data.length === 10 && data[0] === 255 && data[1] === 255 && data[2] === 255 && data[3] === 255 && data[4] === "p".charCodeAt(0) && data[5] === "o".charCodeAt(0) && data[6] === "r".charCodeAt(0) && data[7] === "t".charCodeAt(0)) {
-          // update the peer's port and its key in the peer map
-          var newport = ((data[8] << 8) | data[9]);
-          SOCKFS.websocket_sock_ops.removePeer(sock, peer);
-          peer.port = newport;
-          SOCKFS.websocket_sock_ops.addPeer(sock, peer);
-          return;
-        }
-        sock.recv_queue.push({
-          addr: peer.addr,
-          port: peer.port,
-          data
-        });
-        SOCKFS.emit("message", sock.stream.fd);
-      }
-      if (ENVIRONMENT_IS_NODE) {
-        // EventEmitter-style events use by ws library objects in Node.js).
-        peer.socket.on("open", handleOpen);
-        peer.socket.on("message", (data, isBinary) => {
-          if (!isBinary) {
-            return;
-          }
-          handleMessage((new Uint8Array(data)).buffer);
-        });
-        peer.socket.on("close", () => SOCKFS.emit("close", sock.stream.fd));
-        peer.socket.on("error", error => {
-          // Although the ws library may pass errors that may be more descriptive than
-          // ECONNREFUSED they are not necessarily the expected error code e.g.
-          // ENOTFOUND on getaddrinfo seems to be node.js specific, so using ECONNREFUSED
-          // is still probably the most useful thing to do.
-          sock.error = ECONNREFUSED;
-          // Used in getsockopt for SOL_SOCKET/SO_ERROR test.
-          SOCKFS.emit("error", [ sock.stream.fd, sock.error, "ECONNREFUSED: Connection refused" ]);
-        });
-        return;
-      }
-      peer.socket.onopen = handleOpen;
-      peer.socket.onclose = () => SOCKFS.emit("close", sock.stream.fd);
-      peer.socket.onmessage = event => handleMessage(event.data);
-      peer.socket.onerror = error => {
-        // The WebSocket spec only allows a 'simple event' to be thrown on error,
-        // so we only really know as much as ECONNREFUSED.
-        sock.error = ECONNREFUSED;
-        // Used in getsockopt for SOL_SOCKET/SO_ERROR test.
-        SOCKFS.emit("error", [ sock.stream.fd, sock.error, "ECONNREFUSED: Connection refused" ]);
-      };
-    },
-    poll(sock) {
-      if (sock.type === SOCK_STREAM && (sock.server || sock.listening)) {
-        if (sock.error) {
-          return POLLERR;
-        }
-        if (!sock.server) {
-          return POLLHUP;
-        }
-        // listen sockets should only say they're available for reading
-        // if there are pending clients.
-        return sock.pending.length ? (POLLRDNORM | POLLIN) : 0;
-      }
-      var mask = 0;
-      if (sock.error) {
-        mask |= POLLERR;
-      }
-      var dest = sock.type === SOCK_STREAM ? // we only care about the socket state for connection-based sockets
-      SOCKFS.websocket_sock_ops.getPeer(sock, sock.daddr, sock.dport) : null;
-      if (sock.recv_queue.length || !dest || // connection-less sockets are always ready to read
-      (dest && dest.socket.readyState === dest.socket.CLOSING) || (dest && dest.socket.readyState === dest.socket.CLOSED)) {
-        // let recv return 0 once closed
-        mask |= (POLLRDNORM | POLLIN);
-      }
-      if (!dest || // connection-less sockets are always ready to write
-      (dest && dest.socket.readyState === dest.socket.OPEN)) {
-        mask |= POLLOUT;
-      }
-      if ((dest && dest.socket.readyState === dest.socket.CLOSING) || (dest && dest.socket.readyState === dest.socket.CLOSED)) {
-        // When an non-blocking connect fails mark the socket as writable.
-        // Its up to the calling code to then use getsockopt with SO_ERROR to
-        // retrieve the error.
-        // See https://man7.org/linux/man-pages/man2/connect.2.html
-        if (sock.connecting) {
-          mask |= POLLOUT;
-        } else {
-          // A closed peer is both a full hangup and a read-side hangup.
-          mask |= POLLHUP | POLLRDHUP;
-        }
-      }
-      return mask;
-    },
-    ioctl(sock, request, arg) {
-      switch (request) {
-       case FIONREAD:
-        var bytes = 0;
-        if (sock.recv_queue.length) {
-          bytes = sock.recv_queue[0].data.length;
-        }
-        (growMemViews(), HEAP32)[((arg) >>> 2) >>> 0] = bytes;
-        return 0;
-
-       case FIONBIO:
-        var on = (growMemViews(), HEAP32)[((arg) >>> 2) >>> 0];
-        if (on) {
-          sock.stream.flags |= O_NONBLOCK;
-        } else {
-          sock.stream.flags &= ~O_NONBLOCK;
-        }
-        return 0;
-
-       default:
-        return EINVAL;
-      }
-    },
-    close(sock) {
-      sock.listening = false;
-      // if we've spawned a listen server, close it
-      if (sock.server) {
-        try {
-          sock.server.close();
-        } catch (e) {}
-        sock.server = null;
-      }
-      // close any peer connections
-      for (var peer of sock.peers.values()) {
-        try {
-          peer.socket.close();
-        } catch (e) {}
-      }
-      sock.peers.clear();
-      return 0;
-    },
-    bind(sock, addr, port) {
-      if (typeof sock.saddr !== "undefined" || typeof sock.sport !== "undefined") {
-        throw new FS.ErrnoError(EINVAL);
-      }
-      sock.saddr = addr;
-      sock.sport = port;
-      // in order to emulate dgram sockets, we need to launch a listen server when
-      // binding on a connection-less socket
-      // note: this is only required on the server side
-      if (sock.type === SOCK_DGRAM) {
-        // close the existing server if it exists
-        if (sock.server) {
-          sock.server.close();
-          sock.server = null;
-        }
-        // swallow error operation not supported error that occurs when binding in the
-        // browser where this isn't supported
-        try {
-          sock.sock_ops.listen(sock, 0);
-        } catch (e) {
-          if (!(e.name === "ErrnoError")) throw e;
-          if (e.errno !== EOPNOTSUPP) throw e;
-        }
-      }
-    },
-    connect(sock, addr, port) {
-      if (sock.server) {
-        throw new FS.ErrnoError(EOPNOTSUPP);
-      }
-      // TODO autobind
-      // if (!sock.addr && sock.type == SOCK_DGRAM) {
-      // }
-      // early out if we're already connected / in the middle of connecting
-      if (typeof sock.daddr !== "undefined" && typeof sock.dport !== "undefined") {
-        var dest = SOCKFS.websocket_sock_ops.getPeer(sock, sock.daddr, sock.dport);
-        if (dest) {
-          if (dest.socket.readyState === dest.socket.CONNECTING) {
-            throw new FS.ErrnoError(EALREADY);
-          } else {
-            throw new FS.ErrnoError(EISCONN);
-          }
-        }
-      }
-      // add the socket to our peer list and set our
-      // destination address / port to match
-      var peer = SOCKFS.websocket_sock_ops.createPeer(sock, addr, port);
-      sock.daddr = peer.addr;
-      sock.dport = peer.port;
-      // because we cannot synchronously block to wait for the WebSocket
-      // connection to complete, we return here pretending that the connection
-      // was a success.
-      sock.connecting = true;
-    },
-    listen(sock, backlog) {
-      if (!ENVIRONMENT_IS_NODE) {
-        throw new FS.ErrnoError(EOPNOTSUPP);
-      }
-      if (sock.server || sock.listening) {
-        throw new FS.ErrnoError(EINVAL);
-      }
-      var WebSocketServer = require("ws").Server;
-      var host = sock.saddr;
-      sock.server = new WebSocketServer({
-        host,
-        port: sock.sport
-      });
-      sock.listening = true;
-      SOCKFS.emit("listen", sock.stream.fd);
-      // Send Event with listen fd.
-      sock.server.on("connection", ws => {
-        if (sock.type === SOCK_STREAM) {
-          var newsock = SOCKFS.createSocket(sock.family, sock.type, sock.protocol);
-          // create a peer on the new socket
-          var peer = SOCKFS.websocket_sock_ops.createPeer(newsock, ws);
-          newsock.daddr = peer.addr;
-          newsock.dport = peer.port;
-          // push to queue for accept to pick up
-          sock.pending.push(newsock);
-          SOCKFS.emit("connection", newsock.stream.fd);
-          // A queued client makes the listening socket readable (POLLIN).
-          sock.stream.node.notifyListeners(POLLRDNORM | POLLIN);
-        } else {
-          // create a peer on the listen socket so calling sendto
-          // with the listen socket and an address will resolve
-          // to the correct client
-          SOCKFS.websocket_sock_ops.createPeer(sock, ws);
-          SOCKFS.emit("connection", sock.stream.fd);
-        }
-      });
-      sock.server.on("close", () => {
-        SOCKFS.emit("close", sock.stream.fd);
-        sock.server = null;
-      });
-      sock.server.on("error", error => {
-        sock.error = (error.code && ERRNO_CODES[error.code]) || EIO;
-        SOCKFS.emit("error", [ sock.stream.fd, sock.error, error.message || error.code || "Server error" ]);
-        if (sock.server) {
-          try {
-            sock.server.close();
-          } catch (e) {}
-          sock.server = null;
-        }
-      });
-    },
-    accept(listensock) {
-      if (listensock.error) {
-        var err = listensock.error;
-        listensock.error = null;
-        throw new FS.ErrnoError(err);
-      }
-      if (!listensock.server || !listensock.pending.length) {
-        throw new FS.ErrnoError(EINVAL);
-      }
-      var newsock = listensock.pending.shift();
-      newsock.stream.flags = listensock.stream.flags;
-      return newsock;
-    },
-    getname(sock, peer) {
-      var addr, port;
-      if (peer) {
-        if (sock.daddr === undefined || sock.dport === undefined) {
-          throw new FS.ErrnoError(ENOTCONN);
-        }
-        addr = sock.daddr;
-        port = sock.dport;
-      } else {
-        // TODO saddr and sport will be set for bind()'d UDP sockets, but what
-        // should we be returning for TCP sockets that've been connect()'d?
-        addr = sock.saddr || 0;
-        port = sock.sport || 0;
-      }
-      return {
-        addr,
-        port
-      };
-    },
-    sendmsg(sock, buffer, offset, length, addr, port) {
-      if (sock.type === SOCK_DGRAM) {
-        // connection-less sockets will honor the message address,
-        // and otherwise fall back to the bound destination address
-        if (addr === undefined || port === undefined) {
-          addr = sock.daddr;
-          port = sock.dport;
-        }
-        // if there was no address to fall back to, error out
-        if (addr === undefined || port === undefined) {
-          throw new FS.ErrnoError(EDESTADDRREQ);
-        }
-      } else {
-        // connection-based sockets will only use the bound
-        addr = sock.daddr;
-        port = sock.dport;
-      }
-      // find the peer for the destination address
-      var dest = SOCKFS.websocket_sock_ops.getPeer(sock, addr, port);
-      // early out if not connected with a connection-based socket
-      if (sock.type === SOCK_STREAM) {
-        if (!dest || dest.socket.readyState === dest.socket.CLOSING || dest.socket.readyState === dest.socket.CLOSED) {
-          throw new FS.ErrnoError(ENOTCONN);
-        }
-      }
-      // create a copy of the incoming data to send, as the WebSocket API
-      // doesn't work entirely with an ArrayBufferView, it'll just send
-      // the entire underlying buffer
-      if (ArrayBuffer.isView(buffer)) {
-        offset += buffer.byteOffset;
-        buffer = buffer.buffer;
-      }
-      var data = buffer.slice(offset, offset + length);
-      // WebSockets .send() does not allow passing a SharedArrayBuffer, so
-      // clone the SharedArrayBuffer as regular ArrayBuffer before
-      // sending.
-      if (data instanceof SharedArrayBuffer) {
-        data = new Uint8Array(new Uint8Array(data)).buffer;
-      }
-      // if we don't have a cached connectionless UDP datagram connection, or
-      // the TCP socket is still connecting, queue the message to be sent upon
-      // connect, and lie, saying the data was sent now.
-      if (!dest || dest.socket.readyState !== dest.socket.OPEN) {
-        // if we're not connected, open a new connection
-        if (sock.type === SOCK_DGRAM) {
-          if (!dest || dest.socket.readyState === dest.socket.CLOSING || dest.socket.readyState === dest.socket.CLOSED) {
-            dest = SOCKFS.websocket_sock_ops.createPeer(sock, addr, port);
-          }
-        }
-        dest.msg_send_queue.push(data);
-        return length;
-      }
-      try {
-        // send the actual data
-        dest.socket.send(data);
-        return length;
-      } catch (e) {
-        throw new FS.ErrnoError(EINVAL);
-      }
-    },
-    recvmsg(sock, length, flags) {
-      // http://pubs.opengroup.org/onlinepubs/7908799/xns/recvmsg.html
-      if (sock.type === SOCK_STREAM && sock.server) {
-        // tcp servers should not be recv()'ing on the listen socket
-        throw new FS.ErrnoError(ENOTCONN);
-      }
-      // MSG_PEEK returns the head of the queue without consuming it, so a
-      // later recv sees the same bytes and poll still reports it readable.
-      // Note: this uses cDefs.MSG_PEEK rather than the bare MSG_PEEK constant.
-      // Bare constants are emitted as `const MSG_PEEK = 2;`, and Closure Compiler
-      // treats any MSG_-prefixed variable as a translatable message that must be
-      // initialized with goog.getMsg(). Builds that enable Closure's message checks
-      // (e.g. --jscomp_warning=messageConventions, or when using translations)
-      // reject it with JSC_MSG_NOT_INITIALIZED_CORRECTLY.
-      var peek = flags & 2;
-      var queued = sock.recv_queue[0];
-      if (!queued) {
-        if (sock.type === SOCK_STREAM) {
-          var dest = SOCKFS.websocket_sock_ops.getPeer(sock, sock.daddr, sock.dport);
-          if (!dest) {
-            // if we have a destination address but are not connected, error out
-            throw new FS.ErrnoError(ENOTCONN);
-          }
-          if (dest.socket.readyState === dest.socket.CLOSING || dest.socket.readyState === dest.socket.CLOSED) {
-            // return null if the socket has closed
-            return null;
-          }
-          // else, our socket is in a valid state but truly has nothing available
-          throw new FS.ErrnoError(EAGAIN);
-        }
-        throw new FS.ErrnoError(EAGAIN);
-      }
-      // queued.data will be an ArrayBuffer if it's unadulterated, but if it's
-      // requeued TCP data it'll be an ArrayBufferView
-      var queuedLength = queued.data.byteLength || queued.data.length;
-      var queuedOffset = queued.data.byteOffset || 0;
-      var queuedBuffer = queued.data.buffer || queued.data;
-      var bytesRead = Math.min(length, queuedLength);
-      var res = {
-        buffer: new Uint8Array(queuedBuffer, queuedOffset, bytesRead),
-        addr: queued.addr,
-        port: queued.port
-      };
-      if (peek) return res;
-      sock.recv_queue.shift();
-      // push back any unread data for TCP connections
-      if (sock.type === SOCK_STREAM && bytesRead < queuedLength) {
-        var bytesRemaining = queuedLength - bytesRead;
-        queued.data = new Uint8Array(queuedBuffer, queuedOffset + bytesRead, bytesRemaining);
-        sock.recv_queue.unshift(queued);
-      }
-      return res;
-    }
-  }
-};
-
-var getSocketFromFD = fd => {
-  var socket = SOCKFS.getSocket(fd);
-  if (!socket) throw new FS.ErrnoError(EBADF);
-  return socket;
-};
-
-const AF_INET6 = 10;
-
-var inetPton4 = str => {
-  var b = str.split(".");
-  for (var i = 0; i < 4; i++) {
-    var tmp = Number(b[i]);
-    if (isNaN(tmp)) return null;
-    b[i] = tmp;
-  }
-  return (b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0;
-};
-
-var inetPton6 = str => {
-  var words;
-  var w, offset, z, i;
-  /* http://home.deds.nl/~aeron/regex/ */ var valid6regx = /^((?=.*::)(?!.*::.+::)(::)?([\dA-F]{1,4}:(:|\b)|){5}|([\dA-F]{1,4}:){6})((([\dA-F]{1,4}((?!\3)::|:\b|$))|(?!\2\3)){2}|(((2[0-4]|1\d|[1-9])?\d|25[0-5])\.?\b){4})$/i;
-  var parts = [];
-  if (!valid6regx.test(str)) {
-    return null;
-  }
-  if (str === "::") {
-    return [ 0, 0, 0, 0, 0, 0, 0, 0 ];
-  }
-  // Z placeholder to keep track of zeros when splitting the string on ':'
-  if (str.startsWith("::")) {
-    str = str.replace("::", "Z:");
-  } else {
-    str = str.replace("::", ":Z:");
-  }
-  if (str.indexOf(".") > 0) {
-    // parse IPv4 embedded address
-    str = str.replace(new RegExp("[.]", "g"), ":");
-    words = str.split(":");
-    words[words.length - 4] = Number(words[words.length - 4]) + Number(words[words.length - 3]) * 256;
-    words[words.length - 3] = Number(words[words.length - 2]) + Number(words[words.length - 1]) * 256;
-    words = words.slice(0, words.length - 2);
-  } else {
-    words = str.split(":");
-  }
-  offset = 0;
-  z = 0;
-  for (w = 0; w < words.length; w++) {
-    if (typeof words[w] === "string") {
-      if (words[w] === "Z") {
-        // compressed zeros - write appropriate number of zero words
-        for (z = 0; z < (8 - words.length + 1); z++) {
-          parts[w + z] = 0;
-        }
-        offset = z - 1;
-      } else {
-        // parse hex field to 16-bit value and write it in network byte-order
-        parts[w + offset] = _htons(parseInt(words[w], 16));
-      }
-    } else {
-      // parsed IPv4 words
-      parts[w + offset] = words[w];
-    }
-  }
-  return [ (parts[1] << 16) | parts[0], (parts[3] << 16) | parts[2], (parts[5] << 16) | parts[4], (parts[7] << 16) | parts[6] ];
-};
-
-var DNS = {
-  address_map: {
-    id: 1,
-    addrs: {},
-    names: {}
-  },
-  lookup_name(name) {
-    // If the name is already a valid ipv4 / ipv6 address, don't generate a fake one.
-    var res = inetPton4(name);
-    if (res !== null) {
-      return name;
-    }
-    res = inetPton6(name);
-    if (res !== null) {
-      return name;
-    }
-    // See if this name is already mapped.
-    var addr;
-    if (DNS.address_map.addrs[name]) {
-      addr = DNS.address_map.addrs[name];
-    } else {
-      var id = DNS.address_map.id++;
-      addr = "172.29." + (id & 255) + "." + (id & 65280);
-      DNS.address_map.names[addr] = name;
-      DNS.address_map.addrs[name] = addr;
-    }
-    return addr;
-  },
-  lookup_addr(addr) {
-    if (DNS.address_map.names[addr]) {
-      return DNS.address_map.names[addr];
-    }
-    return null;
-  }
-};
-
-/** @type {!Int16Array} */ var HEAP16;
-
-/** @param {number=} addrlen */ var writeSockaddr = (sa, family, addr, port, addrlen) => {
-  switch (family) {
-   case AF_INET:
-    // The address may still be an unresolved hostname (e.g. a peer name
-    // recorded at connect time); map it to its fake IP here so callers can
-    // pass names and IPs alike. Real sockets only ever see numeric addresses.
-    addr = inetPton4(DNS.lookup_name(addr));
-    zeroMemory(sa, 16);
-    if (addrlen) {
-      (growMemViews(), HEAP32)[((addrlen) >>> 2) >>> 0] = 16;
-    }
-    (growMemViews(), HEAP16)[((sa) >>> 1) >>> 0] = family;
-    (growMemViews(), HEAP32)[(((sa) + (4)) >>> 2) >>> 0] = addr;
-    (growMemViews(), HEAP16)[(((sa) + (2)) >>> 1) >>> 0] = _htons(port);
-    break;
-
-   case AF_INET6:
-    addr = inetPton6(DNS.lookup_name(addr));
-    zeroMemory(sa, 28);
-    if (addrlen) {
-      (growMemViews(), HEAP32)[((addrlen) >>> 2) >>> 0] = 28;
-    }
-    (growMemViews(), HEAP32)[((sa) >>> 2) >>> 0] = family;
-    (growMemViews(), HEAP32)[(((sa) + (8)) >>> 2) >>> 0] = addr[0];
-    (growMemViews(), HEAP32)[(((sa) + (12)) >>> 2) >>> 0] = addr[1];
-    (growMemViews(), HEAP32)[(((sa) + (16)) >>> 2) >>> 0] = addr[2];
-    (growMemViews(), HEAP32)[(((sa) + (20)) >>> 2) >>> 0] = addr[3];
-    (growMemViews(), HEAP16)[(((sa) + (2)) >>> 1) >>> 0] = _htons(port);
-    break;
-
-   default:
-    return EAFNOSUPPORT;
-  }
-  return 0;
-};
-
-function ___syscall_accept4(fd, addr, len, flags, u1, u2) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(3, 0, 1, fd, addr, len, flags, u1, u2);
-  addr >>>= 0;
-  len >>>= 0;
-  try {
-    var sock = getSocketFromFD(fd);
-    var newsock = sock.sock_ops.accept(sock);
-    if (addr) {
-      var errno = writeSockaddr(addr, newsock.family, newsock.daddr, newsock.dport, len);
-    }
-    return newsock.stream.fd;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-/** @type {!Uint16Array} */ var HEAPU16;
-
-var inetNtop4 = addr => (addr & 255) + "." + ((addr >> 8) & 255) + "." + ((addr >> 16) & 255) + "." + ((addr >> 24) & 255);
-
-var inetNtop6 = ints => {
-  //  ref:  http://www.ietf.org/rfc/rfc2373.txt - section 2.5.4
-  //  Format for IPv4 compatible and mapped  128-bit IPv6 Addresses
-  //  128-bits are split into eight 16-bit words
-  //  stored in network byte order (big-endian)
-  //  |                80 bits               | 16 |      32 bits        |
-  //  +-----------------------------------------------------------------+
-  //  |               10 bytes               |  2 |      4 bytes        |
-  //  +--------------------------------------+--------------------------+
-  //  +               5 words                |  1 |      2 words        |
-  //  +--------------------------------------+--------------------------+
-  //  |0000..............................0000|0000|    IPv4 ADDRESS     | (compatible)
-  //  +--------------------------------------+----+---------------------+
-  //  |0000..............................0000|FFFF|    IPv4 ADDRESS     | (mapped)
-  //  +--------------------------------------+----+---------------------+
-  var str = "";
-  var word = 0;
-  var longest = 0;
-  var lastzero = 0;
-  var zstart = 0;
-  var len = 0;
-  var i = 0;
-  var parts = [ ints[0] & 65535, (ints[0] >> 16), ints[1] & 65535, (ints[1] >> 16), ints[2] & 65535, (ints[2] >> 16), ints[3] & 65535, (ints[3] >> 16) ];
-  // Handle IPv4-compatible, IPv4-mapped, loopback and any/unspecified addresses
-  var hasipv4 = true;
-  var v4part = "";
-  // check if the 10 high-order bytes are all zeros (first 5 words)
-  for (i = 0; i < 5; i++) {
-    if (parts[i]) {
-      hasipv4 = false;
-      break;
-    }
-  }
-  if (hasipv4) {
-    // low-order 32-bits store an IPv4 address (bytes 13 to 16) (last 2 words)
-    v4part = inetNtop4(parts[6] | (parts[7] << 16));
-    // IPv4-mapped IPv6 address if 16-bit value (bytes 11 and 12) == 0xFFFF (6th word)
-    if (parts[5] === -1) {
-      str = "::ffff:";
-      str += v4part;
-      return str;
-    }
-    // IPv4-compatible IPv6 address if 16-bit value (bytes 11 and 12) == 0x0000 (6th word)
-    if (!parts[5]) {
-      str = "::";
-      // special case IPv6 addresses
-      if (v4part === "0.0.0.0") v4part = "";
-      // any/unspecified address
-      if (v4part === "0.0.0.1") v4part = "1";
-      // loopback address
-      str += v4part;
-      return str;
-    }
-  }
-  // Handle all other IPv6 addresses
-  // first run to find the longest contiguous zero words
-  for (word = 0; word < 8; word++) {
-    if (!parts[word]) {
-      if (word - lastzero > 1) {
-        len = 0;
-      }
-      lastzero = word;
-      len++;
-    }
-    if (len > longest) {
-      longest = len;
-      zstart = word - longest + 1;
-    }
-  }
-  for (word = 0; word < 8; word++) {
-    if (longest > 1) {
-      // compress contiguous zeros - to produce '::'
-      if (!parts[word] && word >= zstart && word < (zstart + longest)) {
-        if (word === zstart) {
-          str += ":";
-          if (!zstart) str += ":";
-        }
-        continue;
-      }
-    }
-    // converts 16-bit words from big-endian to little-endian before converting to hex string
-    str += Number(_ntohs(parts[word] & 65535)).toString(16);
-    str += word < 7 ? ":" : "";
-  }
-  return str;
-};
-
-var readSockaddr = (sa, salen) => {
-  // family / port offsets are common to both sockaddr_in and sockaddr_in6
-  var family = (growMemViews(), HEAP16)[((sa) >>> 1) >>> 0];
-  var port = _ntohs((growMemViews(), HEAPU16)[(((sa) + (2)) >>> 1) >>> 0]);
-  var addr;
-  switch (family) {
-   case AF_INET:
-    if (salen !== 16) {
-      return {
-        errno: EINVAL
-      };
-    }
-    addr = (growMemViews(), HEAP32)[(((sa) + (4)) >>> 2) >>> 0];
-    addr = inetNtop4(addr);
-    break;
-
-   case AF_INET6:
-    if (salen !== 28) {
-      return {
-        errno: EINVAL
-      };
-    }
-    addr = [ (growMemViews(), HEAP32)[(((sa) + (8)) >>> 2) >>> 0], (growMemViews(), 
-    HEAP32)[(((sa) + (12)) >>> 2) >>> 0], (growMemViews(), HEAP32)[(((sa) + (16)) >>> 2) >>> 0], (growMemViews(), 
-    HEAP32)[(((sa) + (20)) >>> 2) >>> 0] ];
-    addr = inetNtop6(addr);
-    break;
-
-   default:
-    return {
-      errno: EAFNOSUPPORT
-    };
-  }
-  return {
-    family,
-    addr,
-    port
-  };
-};
-
-var getSocketAddress = (addrp, addrlen) => {
-  var info = readSockaddr(addrp, addrlen);
-  if (info.errno) throw new FS.ErrnoError(info.errno);
-  info.addr = DNS.lookup_addr(info.addr) || info.addr;
-  return info;
-};
-
-function ___syscall_bind(fd, addr, len, u1, u2, u3) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(4, 0, 1, fd, addr, len, u1, u2, u3);
-  addr >>>= 0;
-  try {
-    var sock = getSocketFromFD(fd);
-    var info = getSocketAddress(addr, len);
-    sock.sock_ops.bind(sock, info.addr, info.port);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const AT_FDCWD = -100;
-
-var SYSCALLS = {
-  currentUmask: 18,
-  calculateAt(dirfd, path, allowEmpty = false) {
-    if (PATH.isAbs(path)) {
-      return path;
-    }
-    // relative path
-    var dir;
-    if (dirfd === AT_FDCWD) {
-      dir = FS.cwd();
-    } else {
-      var dirstream = SYSCALLS.getStreamFromFD(dirfd);
-      dir = dirstream.path;
-    }
-    if (path.length == 0) {
-      if (!allowEmpty) {
-        throw new FS.ErrnoError(ENOENT);
-      }
-      return dir;
-    }
-    return dir + "/" + path;
-  },
-  writeStat(buf, stat) {
-    (growMemViews(), HEAPU32)[((buf) >>> 2) >>> 0] = stat.dev;
-    (growMemViews(), HEAPU32)[(((buf) + (4)) >>> 2) >>> 0] = stat.mode;
-    (growMemViews(), HEAPU32)[(((buf) + (8)) >>> 2) >>> 0] = stat.nlink;
-    (growMemViews(), HEAPU32)[(((buf) + (12)) >>> 2) >>> 0] = stat.uid;
-    (growMemViews(), HEAPU32)[(((buf) + (16)) >>> 2) >>> 0] = stat.gid;
-    (growMemViews(), HEAPU32)[(((buf) + (20)) >>> 2) >>> 0] = stat.rdev;
-    (growMemViews(), HEAP64)[(((buf) + (24)) >>> 3) >>> 0] = BigInt(stat.size);
-    (growMemViews(), HEAP32)[(((buf) + (32)) >>> 2) >>> 0] = 4096;
-    (growMemViews(), HEAP32)[(((buf) + (36)) >>> 2) >>> 0] = stat.blocks;
-    var atime = stat.atime.getTime();
-    var mtime = stat.mtime.getTime();
-    var ctime = stat.ctime.getTime();
-    (growMemViews(), HEAP64)[(((buf) + (40)) >>> 3) >>> 0] = BigInt(Math.floor(atime / 1e3));
-    (growMemViews(), HEAPU32)[(((buf) + (48)) >>> 2) >>> 0] = (atime % 1e3) * 1e3 * 1e3;
-    (growMemViews(), HEAP64)[(((buf) + (56)) >>> 3) >>> 0] = BigInt(Math.floor(mtime / 1e3));
-    (growMemViews(), HEAPU32)[(((buf) + (64)) >>> 2) >>> 0] = (mtime % 1e3) * 1e3 * 1e3;
-    (growMemViews(), HEAP64)[(((buf) + (72)) >>> 3) >>> 0] = BigInt(Math.floor(ctime / 1e3));
-    (growMemViews(), HEAPU32)[(((buf) + (80)) >>> 2) >>> 0] = (ctime % 1e3) * 1e3 * 1e3;
-    (growMemViews(), HEAP64)[(((buf) + (88)) >>> 3) >>> 0] = BigInt(stat.ino);
-    return 0;
-  },
-  writeStatFs(buf, stats) {
-    (growMemViews(), HEAPU32)[(((buf) + (4)) >>> 2) >>> 0] = stats.bsize;
-    (growMemViews(), HEAPU32)[(((buf) + (60)) >>> 2) >>> 0] = stats.bsize;
-    (growMemViews(), HEAP64)[(((buf) + (8)) >>> 3) >>> 0] = BigInt(stats.blocks);
-    (growMemViews(), HEAP64)[(((buf) + (16)) >>> 3) >>> 0] = BigInt(stats.bfree);
-    (growMemViews(), HEAP64)[(((buf) + (24)) >>> 3) >>> 0] = BigInt(stats.bavail);
-    (growMemViews(), HEAP64)[(((buf) + (32)) >>> 3) >>> 0] = BigInt(stats.files);
-    (growMemViews(), HEAP64)[(((buf) + (40)) >>> 3) >>> 0] = BigInt(stats.ffree);
-    (growMemViews(), HEAPU32)[(((buf) + (48)) >>> 2) >>> 0] = stats.fsid;
-    (growMemViews(), HEAPU32)[(((buf) + (64)) >>> 2) >>> 0] = stats.flags;
-    // ST_NOSUID
-    (growMemViews(), HEAPU32)[(((buf) + (56)) >>> 2) >>> 0] = stats.namelen;
-  },
-  doMsync(addr, stream, len, flags, offset) {
-    if (!FS.isFile(stream.node.mode)) {
-      throw new FS.ErrnoError(ENODEV);
-    }
-    if (flags & MAP_PRIVATE) {
-      // MAP_PRIVATE calls need not to be synced back to underlying fs
-      return 0;
-    }
-    var buffer = (growMemViews(), HEAPU8).subarray(addr >>> 0, addr + len >>> 0);
-    FS.msync(stream, buffer, offset, len, flags);
-  },
-  getStreamFromFD(fd) {
-    var stream = FS.getStreamChecked(fd);
-    return stream;
-  },
-  varargs: undefined,
-  getStr(ptr) {
-    var ret = UTF8ToString(ptr);
-    return ret;
-  }
-};
-
-function ___syscall_chdir(path) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(5, 0, 1, path);
-  path >>>= 0;
-  try {
-    path = SYSCALLS.getStr(path);
-    FS.chdir(path);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_connect(fd, addr, len, u1, u2, u3) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(6, 0, 1, fd, addr, len, u1, u2, u3);
-  addr >>>= 0;
-  try {
-    var sock = getSocketFromFD(fd);
-    var info = getSocketAddress(addr, len);
-    sock.sock_ops.connect(sock, info.addr, info.port);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const O_CLOEXEC = 524288;
-
-function ___syscall_dup3(fd, newfd, flags) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(7, 0, 1, fd, newfd, flags);
-  try {
-    if (fd === newfd) return -EINVAL;
-    if (flags & ~O_CLOEXEC) return -EINVAL;
-    var old = SYSCALLS.getStreamFromFD(fd);
-    // Check newfd is within range of valid open file descriptors.
-    if (newfd < 0 || newfd >= FS_MAX_OPEN_FDS) return -EBADF;
-    var existing = FS.getStream(newfd);
-    if (existing) FS.close(existing);
-    var stream = FS.dupStream(old, newfd);
-    if (flags & O_CLOEXEC) {
-      stream.flags |= O_CLOEXEC;
-    }
-    return stream.fd;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const F_DUPFD = 0;
-
-const F_GETFD = 1;
-
-const F_GETFL = 3;
-
-const F_GETLK = 12;
-
-const F_SETFD = 2;
-
-const F_SETFL = 4;
-
-const F_SETLK = 13;
-
-const F_SETLKW = 14;
-
-const F_UNLCK = 2;
-
-const O_ASYNC = 8192;
-
-const O_DIRECT = 16384;
-
-const O_NOATIME = 262144;
-
-var syscallGetVarargI = () => {
-  // the `+` prepended here is necessary to convince the JSCompiler that varargs is indeed a number.
-  var ret = (growMemViews(), HEAP32)[((+SYSCALLS.varargs) >>> 2) >>> 0];
-  SYSCALLS.varargs += 4;
-  return ret;
-};
-
-function ___syscall_fcntl64(fd, cmd, varargs) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(8, 0, 1, fd, cmd, varargs);
-  varargs >>>= 0;
-  SYSCALLS.varargs = varargs;
-  try {
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    switch (cmd) {
-     case F_DUPFD:
-      {
-        var arg = syscallGetVarargI();
-        if (arg < 0) {
-          return -EINVAL;
-        }
-        while (FS.streams[arg]) {
-          arg++;
-        }
-        var newStream;
-        newStream = FS.dupStream(stream, arg);
-        return newStream.fd;
-      }
-
-     case F_GETFD:
-     case F_SETFD:
-      return 0;
-
-     // FD_CLOEXEC makes no sense for a single process.
-      case F_GETFL:
-      return stream.flags;
-
-     case F_SETFL:
-      {
-        var arg = syscallGetVarargI();
-        var mask = O_APPEND | O_ASYNC | O_DIRECT | O_NOATIME | O_NONBLOCK;
-        stream.flags = (stream.flags & ~mask) | (arg & mask);
-        return 0;
-      }
-
-     case F_GETLK:
-      {
-        var arg = syscallGetVarargP();
-        var offset = 0;
-        // We're always unlocked.
-        (growMemViews(), HEAP16)[(((arg) + (offset)) >>> 1) >>> 0] = F_UNLCK;
-        return 0;
-      }
-
-     case F_SETLK:
-     case F_SETLKW:
-      // Pretend that the locking is successful. These are process-level locks,
-      // and Emscripten programs are a single process. If we supported linking a
-      // filesystem between programs, we'd need to do more here.
-      // See https://github.com/emscripten-core/emscripten/issues/23697
-      return 0;
-    }
-    return -EINVAL;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_fstat64(fd, buf) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(9, 0, 1, fd, buf);
-  buf >>>= 0;
-  try {
-    return SYSCALLS.writeStat(buf, FS.fstat(fd));
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const ERANGE = 68;
-
 var stringToUTF8 = (str, outPtr, maxBytesToWrite) => stringToUTF8Array(str, (growMemViews(), 
 HEAPU8), outPtr, maxBytesToWrite);
-
-function ___syscall_getcwd(buf, size) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(10, 0, 1, buf, size);
-  buf >>>= 0;
-  size >>>= 0;
-  try {
-    if (!size) return -EINVAL;
-    var cwd = FS.cwd();
-    var cwdLengthInBytes = lengthBytesUTF8(cwd) + 1;
-    if (size < cwdLengthInBytes) return -ERANGE;
-    stringToUTF8(cwd, buf, size);
-    return cwdLengthInBytes;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const DT_CHR = 2;
-
-const DT_DIR = 4;
-
-const DT_LNK = 10;
-
-const DT_REG = 8;
-
-function ___syscall_getdents64(fd, dirp, count) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(11, 0, 1, fd, dirp, count);
-  dirp >>>= 0;
-  count >>>= 0;
-  try {
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    stream.getdents ||= FS.readdir(stream.path);
-    var struct_size = 280;
-    var pos = 0;
-    var off = FS.llseek(stream, 0, SEEK_CUR);
-    var startIdx = Math.floor(off / struct_size);
-    var endIdx = Math.min(stream.getdents.length, startIdx + Math.floor(count / struct_size));
-    for (var idx = startIdx; idx < endIdx; idx++) {
-      var id;
-      var type;
-      var name = stream.getdents[idx];
-      if (name === ".") {
-        id = stream.node.id;
-        type = DT_DIR;
-      } else if (name === "..") {
-        var lookup = FS.lookupPath(stream.path, {
-          parent: true
-        });
-        id = lookup.node.id;
-        type = DT_DIR;
-      } else {
-        var child;
-        try {
-          child = FS.lookupNode(stream.node, name);
-        } catch (e) {
-          // If the entry is not a directory, file, or symlink, nodefs
-          // lookupNode will raise EINVAL. Skip these and continue.
-          if (e?.errno === EINVAL) {
-            continue;
-          }
-          throw e;
-        }
-        id = child.id;
-        type = FS.isChrdev(child.mode) ? DT_CHR : // character device.
-        FS.isDir(child.mode) ? DT_DIR : // directory
-        FS.isLink(child.mode) ? DT_LNK : // symbolic link.
-        DT_REG;
-      }
-      (growMemViews(), HEAP64)[((dirp + pos) >>> 3) >>> 0] = BigInt(id);
-      (growMemViews(), HEAP64)[(((dirp + pos) + (8)) >>> 3) >>> 0] = BigInt((idx + 1) * struct_size);
-      (growMemViews(), HEAP16)[(((dirp + pos) + (16)) >>> 1) >>> 0] = 280;
-      (growMemViews(), HEAP8)[(dirp + pos) + (18) >>> 0] = type;
-      stringToUTF8(name, dirp + pos + 19, NAME_MAX + 1);
-      pos += struct_size;
-    }
-    FS.llseek(stream, idx * struct_size, SEEK_SET);
-    return pos;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_getpeername(fd, addr, len, u1, u2, u3) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(12, 0, 1, fd, addr, len, u1, u2, u3);
-  addr >>>= 0;
-  len >>>= 0;
-  try {
-    var sock = getSocketFromFD(fd);
-    if (!sock.daddr) {
-      return -ENOTCONN;
-    }
-    var errno = writeSockaddr(addr, sock.family, sock.daddr, sock.dport, len);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_getsockname(fd, addr, len, u1, u2, u3) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(13, 0, 1, fd, addr, len, u1, u2, u3);
-  addr >>>= 0;
-  len >>>= 0;
-  try {
-    var sock = getSocketFromFD(fd);
-    var defaultAddr = "0.0.0.0";
-    // TODO: sock.saddr should never be undefined, see TODO in websocket_sock_ops.getname
-    var errno = writeSockaddr(addr, sock.family, sock.saddr || defaultAddr, sock.sport, len);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const ENOPROTOOPT = 50;
-
-const SOL_SOCKET = 1;
-
-const SO_ERROR = 4;
-
-function ___syscall_getsockopt(fd, level, optname, optval, optlen, unused) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(14, 0, 1, fd, level, optname, optval, optlen, unused);
-  optval >>>= 0;
-  optlen >>>= 0;
-  try {
-    var sock = getSocketFromFD(fd);
-    // Minimal getsockopt aimed at resolving https://github.com/emscripten-core/emscripten/issues/2211
-    // so only supports SOL_SOCKET with SO_ERROR.
-    if (level === SOL_SOCKET) {
-      if (optname === SO_ERROR) {
-        (growMemViews(), HEAP32)[((optval) >>> 2) >>> 0] = sock.error;
-        (growMemViews(), HEAP32)[((optlen) >>> 2) >>> 0] = 4;
-        sock.error = null;
-        // Clear the error (The SO_ERROR option obtains and then clears this field).
-        return 0;
-      }
-    }
-    return -ENOPROTOOPT;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const NCCS = 32;
-
-const TCFLSH = 21515;
-
-const TCGETA = 21509;
-
-const TCGETS = 21505;
-
-const TCSETA = 21510;
-
-const TCSETAF = 21512;
-
-const TCSETAW = 21511;
-
-const TCSETS = 21506;
-
-const TCSETSF = 21508;
-
-const TCSETSW = 21507;
-
-const TIOCGPGRP = 21519;
-
-const TIOCGWINSZ = 21523;
-
-const TIOCSPGRP = 21520;
-
-const TIOCSWINSZ = 21524;
-
-function ___syscall_ioctl(fd, op, varargs) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(15, 0, 1, fd, op, varargs);
-  varargs >>>= 0;
-  SYSCALLS.varargs = varargs;
-  try {
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    switch (op) {
-     case TCGETA:
-      {
-        if (!stream.tty) return -ENOTTY;
-        return 0;
-      }
-
-     case TCGETS:
-      {
-        if (!stream.tty) return -ENOTTY;
-        if (stream.tty.ops.ioctl_tcgets) {
-          var termios = stream.tty.ops.ioctl_tcgets(stream);
-          var argp = syscallGetVarargP();
-          (growMemViews(), HEAP32)[((argp) >>> 2) >>> 0] = termios.c_iflag || 0;
-          (growMemViews(), HEAP32)[(((argp) + (4)) >>> 2) >>> 0] = termios.c_oflag || 0;
-          (growMemViews(), HEAP32)[(((argp) + (8)) >>> 2) >>> 0] = termios.c_cflag || 0;
-          (growMemViews(), HEAP32)[(((argp) + (12)) >>> 2) >>> 0] = termios.c_lflag || 0;
-          for (var i = 0; i < NCCS; i++) {
-            (growMemViews(), HEAP8)[(argp + i) + (17) >>> 0] = termios.c_cc[i] || 0;
-          }
-          return 0;
-        }
-        return 0;
-      }
-
-     case TCSETA:
-     case TCSETAW:
-     case TCSETAF:
-      {
-        if (!stream.tty) return -ENOTTY;
-        return 0;
-      }
-
-     case TCSETS:
-     case TCSETSW:
-     case TCSETSF:
-      {
-        if (!stream.tty) return -ENOTTY;
-        if (stream.tty.ops.ioctl_tcsets) {
-          var argp = syscallGetVarargP();
-          var c_iflag = (growMemViews(), HEAP32)[((argp) >>> 2) >>> 0];
-          var c_oflag = (growMemViews(), HEAP32)[(((argp) + (4)) >>> 2) >>> 0];
-          var c_cflag = (growMemViews(), HEAP32)[(((argp) + (8)) >>> 2) >>> 0];
-          var c_lflag = (growMemViews(), HEAP32)[(((argp) + (12)) >>> 2) >>> 0];
-          var c_cc = [];
-          for (var i = 0; i < NCCS; i++) {
-            c_cc.push((growMemViews(), HEAP8)[(argp + i) + (17) >>> 0]);
-          }
-          return stream.tty.ops.ioctl_tcsets(stream.tty, op, {
-            c_iflag,
-            c_oflag,
-            c_cflag,
-            c_lflag,
-            c_cc
-          });
-        }
-        return 0;
-      }
-
-     case TIOCGPGRP:
-      {
-        if (!stream.tty) return -ENOTTY;
-        var argp = syscallGetVarargP();
-        (growMemViews(), HEAP32)[((argp) >>> 2) >>> 0] = 0;
-        return 0;
-      }
-
-     case TIOCSPGRP:
-      {
-        if (!stream.tty) return -ENOTTY;
-        return -EINVAL;
-      }
-
-     case FIONBIO:
-     case FIONREAD:
-      {
-        var argp = syscallGetVarargP();
-        return FS.ioctl(stream, op, argp);
-      }
-
-     case TIOCGWINSZ:
-      {
-        // TODO: in theory we should write to the winsize struct that gets
-        // passed in, but for now musl doesn't read anything on it
-        if (!stream.tty) return -ENOTTY;
-        if (stream.tty.ops.ioctl_tiocgwinsz) {
-          var winsize = stream.tty.ops.ioctl_tiocgwinsz(stream.tty);
-          var argp = syscallGetVarargP();
-          (growMemViews(), HEAP16)[((argp) >>> 1) >>> 0] = winsize[0];
-          (growMemViews(), HEAP16)[(((argp) + (2)) >>> 1) >>> 0] = winsize[1];
-        }
-        return 0;
-      }
-
-     case TIOCSWINSZ:
-      {
-        // TODO: technically, this ioctl call should change the window size.
-        // but, since emscripten doesn't have any concept of a terminal window
-        // yet, we'll just silently throw it away as we do TIOCGWINSZ
-        if (!stream.tty) return -ENOTTY;
-        return 0;
-      }
-
-     case TCFLSH:
-      {
-        if (!stream.tty) return -ENOTTY;
-        return 0;
-      }
-
-     default:
-      return -EINVAL;
-    }
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_listen(fd, backlog, u1, u2, u3, u4) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(16, 0, 1, fd, backlog, u1, u2, u3, u4);
-  try {
-    var sock = getSocketFromFD(fd);
-    sock.sock_ops.listen(sock, backlog);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_lstat64(path, buf) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(17, 0, 1, path, buf);
-  path >>>= 0;
-  buf >>>= 0;
-  try {
-    path = SYSCALLS.getStr(path);
-    return SYSCALLS.writeStat(buf, FS.lstat(path));
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_mkdirat(dirfd, path, mode) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(18, 0, 1, dirfd, path, mode);
-  path >>>= 0;
-  try {
-    path = SYSCALLS.getStr(path);
-    path = SYSCALLS.calculateAt(dirfd, path);
-    mode &= ~SYSCALLS.currentUmask;
-    FS.mkdir(path, mode);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const AT_EMPTY_PATH = 4096;
-
-const AT_NO_AUTOMOUNT = 2048;
-
-const AT_SYMLINK_NOFOLLOW = 256;
-
-function ___syscall_newfstatat(dirfd, path, buf, flags) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(19, 0, 1, dirfd, path, buf, flags);
-  path >>>= 0;
-  buf >>>= 0;
-  try {
-    path = SYSCALLS.getStr(path);
-    var nofollow = flags & AT_SYMLINK_NOFOLLOW;
-    var allowEmpty = flags & AT_EMPTY_PATH;
-    flags = flags & (~(AT_SYMLINK_NOFOLLOW | AT_EMPTY_PATH | AT_NO_AUTOMOUNT));
-    path = SYSCALLS.calculateAt(dirfd, path, allowEmpty);
-    return SYSCALLS.writeStat(buf, nofollow ? FS.lstat(path) : FS.stat(path));
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_openat(dirfd, path, flags, varargs) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(20, 0, 1, dirfd, path, flags, varargs);
-  path >>>= 0;
-  varargs >>>= 0;
-  SYSCALLS.varargs = varargs;
-  try {
-    path = SYSCALLS.getStr(path);
-    path = SYSCALLS.calculateAt(dirfd, path);
-    var mode = varargs ? syscallGetVarargI() : 0;
-    if (flags & O_CREAT) {
-      mode &= ~SYSCALLS.currentUmask;
-    }
-    return FS.open(path, flags, mode).fd;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-const EFAULT = 21;
-
-const EPIPE = 64;
-
-const PIPEFS_BUCKET_BUFFER_SIZE = 8192;
-
-const PIPEFS_CAPACITY = 65536;
-
-const PIPEFS_THRESHOLD = 61440;
-
-const PIPE_BUF = 4096;
-
-const POLLWRNORM = 256;
-
-const S_IRUSR = 256;
-
-const S_IWUSR = 128;
-
-var PIPEFS = {
-  mount(mount) {
-    // Do not pollute the real root directory or its child nodes with pipes
-    // Looks like it is OK to create another pseudo-root node not linked to the FS.root hierarchy this way
-    return FS.createNode(null, "/", S_IFDIR | S_IRWXUGO, 0);
-  },
-  createPipe() {
-    var pipe = {
-      buckets: [],
-      // Open write ends. When it drops to 0 the reader sees EOF and poll must
-      // report POLLHUP (Linux semantics). Buckets are freed once both counts
-      // reach 0.
-      writerCount: 1,
-      writeClosed: false,
-      // Open read ends. When it drops to 0 the writer sees POLLERR (a further
-      // write would get EPIPE).
-      readerCount: 1,
-      readClosed: false,
-      timestamp: new Date
-    };
-    pipe.buckets.push({
-      buffer: new Uint8Array(PIPEFS_BUCKET_BUFFER_SIZE),
-      offset: 0,
-      roffset: 0
-    });
-    var rName = PIPEFS.nextname();
-    var wName = PIPEFS.nextname();
-    var rNode = FS.createNode(PIPEFS.root, rName, S_IFIFO, 0);
-    var wNode = FS.createNode(PIPEFS.root, wName, S_IFIFO, 0);
-    rNode.pipe = pipe;
-    wNode.pipe = pipe;
-    // The read end's node carries the reader poll wait-queue (writes wake it);
-    // the write end's node carries the writer wait-queue (read-end close wakes it).
-    pipe.readNode = rNode;
-    pipe.writeNode = wNode;
-    var readableStream = FS.createStream({
-      path: rName,
-      node: rNode,
-      flags: O_RDONLY,
-      seekable: false,
-      stream_ops: PIPEFS.stream_ops
-    });
-    rNode.stream = readableStream;
-    var writableStream = FS.createStream({
-      path: wName,
-      node: wNode,
-      flags: O_WRONLY,
-      seekable: false,
-      stream_ops: PIPEFS.stream_ops
-    });
-    wNode.stream = writableStream;
-    return {
-      readable_fd: readableStream.fd,
-      writable_fd: writableStream.fd
-    };
-  },
-  queuedBytes(pipe) {
-    var n = 0;
-    for (var bucket of pipe.buckets) n += bucket.offset - bucket.roffset;
-    return n;
-  },
-  stream_ops: {
-    getattr(stream) {
-      var node = stream.node;
-      var timestamp = node.pipe.timestamp;
-      return {
-        dev: 14,
-        ino: node.id,
-        mode: S_IFIFO | S_IRUSR | S_IWUSR,
-        nlink: 1,
-        uid: 0,
-        gid: 0,
-        rdev: 0,
-        size: 0,
-        atime: timestamp,
-        mtime: timestamp,
-        ctime: timestamp,
-        blksize: 4096,
-        blocks: 0
-      };
-    },
-    poll(stream) {
-      var pipe = stream.node.pipe;
-      if ((stream.flags & O_ACCMODE) === O_WRONLY) {
-        // Writable while a PIPE_BUF write fits. Linux keeps the write end
-        // writable (the write itself fails with EPIPE) while also signalling
-        // POLLERR once every read end is closed.
-        var mask = 0;
-        if (pipe.readClosed || PIPEFS.queuedBytes(pipe) <= PIPEFS_THRESHOLD) {
-          mask = POLLWRNORM | POLLOUT;
-        }
-        if (pipe.readClosed) {
-          mask |= POLLERR;
-        }
-        return mask;
-      }
-      var mask = 0;
-      if (PIPEFS.queuedBytes(pipe)) {
-        mask = POLLRDNORM | POLLIN;
-      }
-      // With every write end closed the read end is at EOF: readable (read
-      // returns 0) and hung up.
-      if (pipe.writeClosed) {
-        mask |= POLLHUP | POLLIN;
-      }
-      return mask;
-    },
-    dup(stream) {
-      var pipe = stream.node.pipe;
-      if ((stream.flags & O_ACCMODE) === O_WRONLY) {
-        pipe.writerCount++;
-      } else {
-        pipe.readerCount++;
-      }
-    },
-    ioctl(stream, request, argp) {
-      if (request == FIONREAD) {
-        (growMemViews(), HEAP32)[((argp) >>> 2) >>> 0] = PIPEFS.queuedBytes(stream.node.pipe);
-        return 0;
-      }
-      return EINVAL;
-    },
-    fsync(stream) {
-      return EINVAL;
-    },
-    read(stream, buffer, offset, length, position) {
-      var pipe = stream.node.pipe;
-      var currentLength = PIPEFS.queuedBytes(pipe);
-      var data = buffer.subarray(offset, offset + length);
-      if (length <= 0) {
-        return 0;
-      }
-      if (currentLength == 0) {
-        if (pipe.writeClosed) return 0;
-        // Behave as if the read end is always non-blocking
-        throw new FS.ErrnoError(EAGAIN);
-      }
-      var toRead = Math.min(currentLength, length);
-      var totalRead = toRead;
-      var toRemove = 0;
-      for (var bucket of pipe.buckets) {
-        var bucketSize = bucket.offset - bucket.roffset;
-        if (toRead <= bucketSize) {
-          var tmpSlice = bucket.buffer.subarray(bucket.roffset, bucket.offset);
-          if (toRead < bucketSize) {
-            tmpSlice = tmpSlice.subarray(0, toRead);
-            bucket.roffset += toRead;
-          } else {
-            toRemove++;
-          }
-          data.set(tmpSlice);
-          break;
-        } else {
-          var tmpSlice = bucket.buffer.subarray(bucket.roffset, bucket.offset);
-          data.set(tmpSlice);
-          data = data.subarray(tmpSlice.byteLength);
-          toRead -= tmpSlice.byteLength;
-          toRemove++;
-        }
-      }
-      if (toRemove && toRemove == pipe.buckets.length) {
-        // Do not generate excessive garbage in use cases such as
-        // write several bytes, read everything, write several bytes, read everything...
-        toRemove--;
-        pipe.buckets[toRemove].offset = 0;
-        pipe.buckets[toRemove].roffset = 0;
-      }
-      pipe.buckets.splice(0, toRemove);
-      // Wake POLLOUT waiters on the transition to writable: listeners only
-      // notify on readiness changes, and a waiter only exists while the
-      // pipe is above the threshold.
-      if (currentLength > PIPEFS_THRESHOLD && currentLength - totalRead <= PIPEFS_THRESHOLD) {
-        pipe.writeNode.notifyListeners(POLLWRNORM | POLLOUT);
-      }
-      return totalRead;
-    },
-    write(stream, buffer, offset, length, position) {
-      var pipe = stream.node.pipe;
-      var data = buffer.subarray(offset, offset + length);
-      var dataLen = data.byteLength;
-      if (dataLen <= 0) {
-        return 0;
-      }
-      if (pipe.readClosed) {
-        throw new FS.ErrnoError(EPIPE);
-      }
-      // PIPE_BUF rule: a small write is all-or-nothing, a larger one takes
-      // what fits.
-      if (stream.flags & O_NONBLOCK) {
-        var room = PIPEFS_CAPACITY - PIPEFS.queuedBytes(pipe);
-        if (room <= 0 || (dataLen <= PIPE_BUF && dataLen > room)) {
-          throw new FS.ErrnoError(EAGAIN);
-        }
-        if (dataLen > room) {
-          data = data.subarray(0, room);
-          dataLen = room;
-        }
-      }
-      var currBucket = null;
-      if (pipe.buckets.length == 0) {
-        currBucket = {
-          buffer: new Uint8Array(PIPEFS_BUCKET_BUFFER_SIZE),
-          offset: 0,
-          roffset: 0
-        };
-        pipe.buckets.push(currBucket);
-      } else {
-        currBucket = pipe.buckets[pipe.buckets.length - 1];
-      }
-      var freeBytesInCurrBuffer = PIPEFS_BUCKET_BUFFER_SIZE - currBucket.offset;
-      if (freeBytesInCurrBuffer >= dataLen) {
-        currBucket.buffer.set(data, currBucket.offset);
-        currBucket.offset += dataLen;
-        pipe.readNode.notifyListeners(POLLRDNORM | POLLIN);
-        return dataLen;
-      } else if (freeBytesInCurrBuffer > 0) {
-        currBucket.buffer.set(data.subarray(0, freeBytesInCurrBuffer), currBucket.offset);
-        currBucket.offset += freeBytesInCurrBuffer;
-        data = data.subarray(freeBytesInCurrBuffer, data.byteLength);
-      }
-      var numBuckets = (data.byteLength / PIPEFS_BUCKET_BUFFER_SIZE) | 0;
-      var remElements = data.byteLength % PIPEFS_BUCKET_BUFFER_SIZE;
-      for (var i = 0; i < numBuckets; i++) {
-        var newBucket = {
-          buffer: new Uint8Array(PIPEFS_BUCKET_BUFFER_SIZE),
-          offset: PIPEFS_BUCKET_BUFFER_SIZE,
-          roffset: 0
-        };
-        pipe.buckets.push(newBucket);
-        newBucket.buffer.set(data.subarray(0, PIPEFS_BUCKET_BUFFER_SIZE));
-        data = data.subarray(PIPEFS_BUCKET_BUFFER_SIZE, data.byteLength);
-      }
-      if (remElements > 0) {
-        var newBucket = {
-          buffer: new Uint8Array(PIPEFS_BUCKET_BUFFER_SIZE),
-          offset: data.byteLength,
-          roffset: 0
-        };
-        pipe.buckets.push(newBucket);
-        newBucket.buffer.set(data);
-      }
-      pipe.readNode.notifyListeners(POLLRDNORM | POLLIN);
-      return dataLen;
-    },
-    close(stream) {
-      var pipe = stream.node.pipe;
-      // When the last write end closes, wake any poll/epoll waiter on the read
-      // end with POLLHUP so a reader blocked on the writer dropping unblocks.
-      if ((stream.flags & O_ACCMODE) === O_WRONLY) {
-        if (! --pipe.writerCount) {
-          pipe.writeClosed = true;
-          pipe.readNode.notifyListeners(POLLHUP | POLLRDNORM | POLLIN);
-        }
-      } else if (! --pipe.readerCount) {
-        // Mirror: when the last read end closes, wake any poll/epoll waiter on
-        // the write end with POLLERR (a further write would get EPIPE).
-        pipe.readClosed = true;
-        pipe.writeNode.notifyListeners(POLLERR | POLLWRNORM | POLLOUT);
-      }
-      if (!pipe.readerCount && !pipe.writerCount) {
-        pipe.buckets = null;
-      }
-    }
-  },
-  nextname() {
-    if (!PIPEFS.nextname.current) {
-      PIPEFS.nextname.current = 0;
-    }
-    return "pipe[" + (PIPEFS.nextname.current++) + "]";
-  }
-};
-
-function ___syscall_pipe2(fdPtr, flags) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(21, 0, 1, fdPtr, flags);
-  fdPtr >>>= 0;
-  try {
-    if (fdPtr == 0) {
-      throw new FS.ErrnoError(EFAULT);
-    }
-    var validFlags = O_CLOEXEC | O_NONBLOCK;
-    if (flags & ~validFlags) {
-      throw new FS.ErrnoError(ENOTSUP);
-    }
-    var res = PIPEFS.createPipe();
-    if (flags & O_NONBLOCK) {
-      FS.getStream(res.readable_fd).flags |= O_NONBLOCK;
-      FS.getStream(res.writable_fd).flags |= O_NONBLOCK;
-    }
-    (growMemViews(), HEAP32)[((fdPtr) >>> 2) >>> 0] = res.readable_fd;
-    (growMemViews(), HEAP32)[(((fdPtr) + (4)) >>> 2) >>> 0] = res.writable_fd;
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-var pollOne = (fd, events) => {
-  var stream = FS.getStream(fd);
-  if (!stream) return POLLNVAL;
-  // Streams without a poll handler (regular files, incl. NODERAWFS/NODEFS
-  // which leave stream_ops unset) are treated as always readable+writable.
-  var flags = stream.stream_ops?.poll?.(stream) ?? (POLLIN | POLLOUT);
-  return flags & (events | POLLERR | POLLHUP | POLLNVAL);
-};
-
-var doPollAsync = (fds, nfds, timeout) => new Promise(resolve => {
-  var regs = [];
-  var timer;
-  var done = false;
-  function derive() {
-    var count = 0;
-    for (var i = 0, pollfd = fds; i < nfds; i++, pollfd += 8) {
-      var revents = pollOne((growMemViews(), HEAP32)[((pollfd) >>> 2) >>> 0], (growMemViews(), 
-      HEAP16)[(((pollfd) + (4)) >>> 1) >>> 0]);
-      if (revents) count++;
-      (growMemViews(), HEAP16)[(((pollfd) + (6)) >>> 1) >>> 0] = revents;
-    }
-    return count;
-  }
-  function finish(count) {
-    if (done) return;
-    done = true;
-    for (var r of regs) r.listeners.delete(r.entry);
-    if (timer) clearTimeout(timer);
-    resolve(count);
-  }
-  var count = derive();
-  if (count || !timeout) {
-    finish(count);
-  } else {
-    function recheck() {
-      if (done) return;
-      var c = derive();
-      if (c) finish(c);
-    }
-    for (var i = 0, pollfd = fds; i < nfds; i++, pollfd += 8) {
-      var stream = FS.getStream((growMemViews(), HEAP32)[((pollfd) >>> 2) >>> 0]);
-      if (stream) regs.push(stream.node.addListener(recheck));
-    }
-    if (timeout > 0) timer = setTimeout(() => finish(0), timeout);
-  }
-});
-
-var doPollSync = (fds, nfds) => {
-  var count = 0;
-  for (var i = 0, pollfd = fds; i < nfds; i++, pollfd += 8) {
-    var revents = pollOne((growMemViews(), HEAP32)[((pollfd) >>> 2) >>> 0], (growMemViews(), 
-    HEAP16)[(((pollfd) + (4)) >>> 1) >>> 0]);
-    if (revents) count++;
-    (growMemViews(), HEAP16)[(((pollfd) + (6)) >>> 1) >>> 0] = revents;
-  }
-  return count;
-};
-
-function ___syscall_poll(fds, nfds, timeout) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(22, 0, 2, fds, nfds, timeout);
-  return (((fds, nfds, timeout, sync) => {
-    fds >>>= 0;
-    try {
-      // When proxied from a worker (PTHREADS) or able to suspend (ASYNCIFY/JSPI),
-      // block on the wait-queue. This must run for every timeout (including zero):
-      // a proxied syscall's return is awaited by the caller thread, so it has to
-      // be a Promise even for a probe.
-      if (!sync) {
-        return doPollAsync(fds, nfds, timeout);
-      }
-      var count = doPollSync(fds, nfds);
-      return count;
-    } catch (e) {
-      if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-      return -e.errno;
-    }
-  }))(fds, nfds, timeout, !PThread.currentProxiedOperationCallerThread);
-}
-
-function ___syscall_poll_nonblocking(fds, nfds) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(23, 0, 1, fds, nfds);
-  fds >>>= 0;
-  try {
-    return doPollSync(fds, nfds);
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_readlinkat(dirfd, path, buf, bufsize) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(24, 0, 1, dirfd, path, buf, bufsize);
-  path >>>= 0;
-  buf >>>= 0;
-  bufsize >>>= 0;
-  try {
-    path = SYSCALLS.getStr(path);
-    path = SYSCALLS.calculateAt(dirfd, path);
-    if (bufsize <= 0) return -EINVAL;
-    var ret = FS.readlink(path);
-    var len = Math.min(bufsize, lengthBytesUTF8(ret));
-    var endChar = (growMemViews(), HEAP8)[buf + len >>> 0];
-    stringToUTF8(ret, buf, bufsize + 1);
-    // readlink is one of the rare functions that write out a C string, but does never append a null to the output buffer(!)
-    // stringToUTF8() always appends a null byte, so restore the character under the null byte after the write.
-    (growMemViews(), HEAP8)[buf + len >>> 0] = endChar;
-    return len;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_recvfrom(fd, buf, len, flags, addr, alen) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(25, 0, 1, fd, buf, len, flags, addr, alen);
-  buf >>>= 0;
-  len >>>= 0;
-  addr >>>= 0;
-  alen >>>= 0;
-  try {
-    var sock = getSocketFromFD(fd);
-    var msg = sock.sock_ops.recvmsg(sock, len, flags);
-    if (!msg) return 0;
-    // socket is closed
-    if (addr) {
-      var errno = writeSockaddr(addr, sock.family, msg.addr, msg.port, alen);
-    }
-    (growMemViews(), HEAPU8).set(msg.buffer, buf >>> 0);
-    return msg.buffer.byteLength;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_renameat(olddirfd, oldpath, newdirfd, newpath) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(26, 0, 1, olddirfd, oldpath, newdirfd, newpath);
-  oldpath >>>= 0;
-  newpath >>>= 0;
-  try {
-    oldpath = SYSCALLS.getStr(oldpath);
-    newpath = SYSCALLS.getStr(newpath);
-    oldpath = SYSCALLS.calculateAt(olddirfd, oldpath);
-    newpath = SYSCALLS.calculateAt(newdirfd, newpath);
-    FS.rename(oldpath, newpath);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_rmdir(path) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(27, 0, 1, path);
-  path >>>= 0;
-  try {
-    path = SYSCALLS.getStr(path);
-    FS.rmdir(path);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_sendto(fd, buf, len, flags, addr, alen) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(28, 0, 1, fd, buf, len, flags, addr, alen);
-  buf >>>= 0;
-  len >>>= 0;
-  addr >>>= 0;
-  try {
-    var sock = getSocketFromFD(fd);
-    if (!addr) {
-      // send, no address provided
-      return FS.write(sock.stream, (growMemViews(), HEAP8), buf, len);
-    }
-    var dest = getSocketAddress(addr, alen);
-    // sendto an address
-    return sock.sock_ops.sendmsg(sock, (growMemViews(), HEAP8), buf, len, dest.addr, dest.port);
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_setsockopt(fd, level, optname, optval, optlen, unused) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(29, 0, 1, fd, level, optname, optval, optlen, unused);
-  optval >>>= 0;
-  try {
-    getSocketFromFD(fd);
-    // validate the fd (and keep this syscall's catch reachable)
-    return -ENOPROTOOPT;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_shutdown(fd, how, u1, u2, u3, u4) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(30, 0, 1, fd, how, u1, u2, u3, u4);
-  try {
-    var sock = getSocketFromFD(fd);
-    return -ENOSYS;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_socket(domain, type, protocol, u1, u2, u3) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(31, 0, 1, domain, type, protocol, u1, u2, u3);
-  try {
-    var sock = SOCKFS.createSocket(domain, type, protocol);
-    return sock.stream.fd;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function ___syscall_stat64(path, buf) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(32, 0, 1, path, buf);
-  path >>>= 0;
-  buf >>>= 0;
-  try {
-    path = SYSCALLS.getStr(path);
-    return SYSCALLS.writeStat(buf, FS.stat(path));
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
 
 function ___syscall_uname(buf) {
   buf >>>= 0;
@@ -6787,28 +1584,6 @@ function ___syscall_uname(buf) {
   return 0;
 }
 
-const AT_REMOVEDIR = 512;
-
-function ___syscall_unlinkat(dirfd, path, flags) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(33, 0, 1, dirfd, path, flags);
-  path >>>= 0;
-  try {
-    path = SYSCALLS.getStr(path);
-    path = SYSCALLS.calculateAt(dirfd, path);
-    if (!flags) {
-      FS.unlink(path);
-    } else if (flags === AT_REMOVEDIR) {
-      FS.rmdir(path);
-    } else {
-      return -EINVAL;
-    }
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
 var __abort_js = () => abort("");
 
 var AsciiToString_cache = {};
@@ -6816,7 +1591,7 @@ var AsciiToString_cache = {};
 var AsciiToString = ptr => {
   ptr >>>= 0;
   var origPtr = ptr;
-  var useCache = ptr >= 1024 && ptr < 7929208;
+  var useCache = ptr >= 1024 && ptr < 8023026;
   if (useCache) {
     var rtn = AsciiToString_cache[origPtr];
     if (rtn != null) {
@@ -6834,6 +1609,10 @@ var AsciiToString = ptr => {
   }
   return str;
 };
+
+/** @type {!Int16Array} */ var HEAP16;
+
+/** @type {!Uint16Array} */ var HEAPU16;
 
 /** not-@type {!BigUint64Array} */ var HEAPU64;
 
@@ -7096,6 +1875,26 @@ function __embind_register_memory_view(typeID, dataTypeIndex, name) {
     ignoreDuplicateRegistrations: true
   });
 }
+
+var lengthBytesUTF8 = str => {
+  var len = 0;
+  for (var i = 0; i < str.length; ++i) {
+    var u = str.codePointAt(i);
+    if (u <= 127) {
+      len++;
+    } else if (u <= 2047) {
+      len += 2;
+    } else if (u <= 65535) {
+      len += 3;
+    } else {
+      len += 4;
+      // Gotcha: if codePoint is over 0xFFFF, it is represented as a surrogate pair in UTF-16.
+      // We need to manually skip over the second code unit for correct iteration.
+      i++;
+    }
+  }
+  return len;
+};
 
 function __embind_register_std_string(typeID, name) {
   typeID >>>= 0;
@@ -7774,39 +2573,24 @@ function __mktime_js(tmPtr) {
   return BigInt(ret);
 }
 
-function __mmap_js(len, prot, flags, fd, offset, allocated, addr) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(34, 0, 1, len, prot, flags, fd, offset, allocated, addr);
-  len >>>= 0;
-  offset = bigintToI53Checked(offset);
-  allocated >>>= 0;
-  addr >>>= 0;
-  try {
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    var res = FS.mmap(stream, len, offset, prot, flags);
-    var ptr = res.ptr;
-    (growMemViews(), HEAP32)[((allocated) >>> 2) >>> 0] = res.allocated;
-    (growMemViews(), HEAPU32)[((addr) >>> 2) >>> 0] = ptr;
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
-}
-
-function __munmap_js(addr, len, prot, flags, fd, offset) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(35, 0, 1, addr, len, prot, flags, fd, offset);
-  addr >>>= 0;
-  len >>>= 0;
-  offset = bigintToI53Checked(offset);
-  try {
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    if (prot & PROT_WRITE) {
-      SYSCALLS.doMsync(addr, stream, len, flags, offset);
+function __timegm_js(tmPtr) {
+  tmPtr >>>= 0;
+  var ret = ((() => {
+    var time = Date.UTC((growMemViews(), HEAP32)[(((tmPtr) + (20)) >>> 2) >>> 0] + 1900, (growMemViews(), 
+    HEAP32)[(((tmPtr) + (16)) >>> 2) >>> 0], (growMemViews(), HEAP32)[(((tmPtr) + (12)) >>> 2) >>> 0], (growMemViews(), 
+    HEAP32)[(((tmPtr) + (8)) >>> 2) >>> 0], (growMemViews(), HEAP32)[(((tmPtr) + (4)) >>> 2) >>> 0], (growMemViews(), 
+    HEAP32)[((tmPtr) >>> 2) >>> 0], 0);
+    var date = new Date(time);
+    if (isNaN(date.getTime())) {
+      return -1;
     }
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return -e.errno;
-  }
+    (growMemViews(), HEAP32)[(((tmPtr) + (24)) >>> 2) >>> 0] = date.getUTCDay();
+    var start = Date.UTC(date.getUTCFullYear(), 0, 1, 0, 0, 0, 0);
+    var yday = ((date.getTime() - start) / (1e3 * 60 * 60 * 24)) | 0;
+    (growMemViews(), HEAP32)[(((tmPtr) + (28)) >>> 2) >>> 0] = yday;
+    return date.getTime() / 1e3;
+  }))();
+  return BigInt(ret);
 }
 
 const TZNAME_MAX = 16;
@@ -7856,6 +2640,605 @@ function __tzset_js(timezone, daylight, std_name, dst_name) {
     stringToUTF8(summerName, std_name, TZNAME_MAX + 1);
   }
 }
+
+var wasmFSPreloadedFiles = [];
+
+function __wasmfs_copy_preloaded_file_data(index, buffer) {
+  buffer >>>= 0;
+  return (growMemViews(), HEAPU8).set(wasmFSPreloadedFiles[index].fileData, buffer >>> 0);
+}
+
+var wasmFSPreloadedDirs = [];
+
+var __wasmfs_get_num_preloaded_dirs = () => wasmFSPreloadedDirs.length;
+
+var wasmFSPreloadingFlushed = false;
+
+var __wasmfs_get_num_preloaded_files = () => {
+  // When this method is called from WasmFS it means that we are about to
+  // flush all the preloaded data, so mark that. (There is no call that
+  // occurs at the end of that flushing, which would be more natural, but it
+  // is fine to mark the flushing here as during the flushing itself no user
+  // code can run, so nothing will check whether we have flushed or not.)
+  wasmFSPreloadingFlushed = true;
+  return wasmFSPreloadedFiles.length;
+};
+
+function __wasmfs_get_preloaded_child_path(index, childNameBuffer) {
+  childNameBuffer >>>= 0;
+  var s = wasmFSPreloadedDirs[index].childName;
+  var len = lengthBytesUTF8(s) + 1;
+  stringToUTF8(s, childNameBuffer, len);
+}
+
+var __wasmfs_get_preloaded_file_mode = index => wasmFSPreloadedFiles[index].mode;
+
+function __wasmfs_get_preloaded_file_size(index) {
+  return wasmFSPreloadedFiles[index].fileData.length;
+}
+
+function __wasmfs_get_preloaded_parent_path(index, parentPathBuffer) {
+  parentPathBuffer >>>= 0;
+  var s = wasmFSPreloadedDirs[index].parentPath;
+  var len = lengthBytesUTF8(s) + 1;
+  stringToUTF8(s, parentPathBuffer, len);
+}
+
+function __wasmfs_get_preloaded_path_name(index, fileNameBuffer) {
+  fileNameBuffer >>>= 0;
+  var s = wasmFSPreloadedFiles[index].pathName;
+  var len = lengthBytesUTF8(s) + 1;
+  stringToUTF8(s, fileNameBuffer, len);
+}
+
+var wasmFS$backends = {};
+
+function __wasmfs_jsimpl_alloc_file(backend, file) {
+  backend >>>= 0;
+  file >>>= 0;
+  return wasmFS$backends[backend].allocFile(file);
+}
+
+function __wasmfs_jsimpl_free_file(backend, file) {
+  backend >>>= 0;
+  file >>>= 0;
+  return wasmFS$backends[backend].freeFile(file);
+}
+
+function __wasmfs_jsimpl_get_size(backend, file) {
+  backend >>>= 0;
+  file >>>= 0;
+  return wasmFS$backends[backend].getSize(file);
+}
+
+const EINVAL = 28;
+
+function __wasmfs_jsimpl_read(backend, file, buffer, length, offset) {
+  backend >>>= 0;
+  file >>>= 0;
+  buffer >>>= 0;
+  length >>>= 0;
+  offset = bigintToI53Checked(offset);
+  if (!wasmFS$backends[backend].read) {
+    return -EINVAL;
+  }
+  return wasmFS$backends[backend].read(file, buffer, length, offset);
+}
+
+function __wasmfs_jsimpl_set_size(backend, file, size) {
+  backend >>>= 0;
+  file >>>= 0;
+  size = bigintToI53Checked(size);
+  return wasmFS$backends[backend].setSize(file, size);
+}
+
+function __wasmfs_jsimpl_write(backend, file, buffer, length, offset) {
+  backend >>>= 0;
+  file >>>= 0;
+  buffer >>>= 0;
+  length >>>= 0;
+  offset = bigintToI53Checked(offset);
+  if (!wasmFS$backends[backend].write) {
+    return -EINVAL;
+  }
+  return wasmFS$backends[backend].write(file, buffer, length, offset);
+}
+
+const EIO = 29;
+
+var wasmfsOPFSAccessHandles = new HandleAllocator;
+
+var wasmfsOPFSProxyFinish = ctx => {
+  // When using pthreads the proxy needs to know when the work is finished.
+  // When used with JSPI the work will be executed in an async block so there
+  // is no need to notify when done.
+  _emscripten_proxy_finish(ctx);
+};
+
+async function __wasmfs_opfs_close_access(ctx, accessID, errPtr) {
+  ctx >>>= 0;
+  errPtr >>>= 0;
+  let accessHandle = wasmfsOPFSAccessHandles.get(accessID);
+  try {
+    await accessHandle.close();
+  } catch {
+    let err = -EIO;
+    (growMemViews(), HEAP32)[((errPtr) >>> 2) >>> 0] = err;
+  }
+  wasmfsOPFSAccessHandles.free(accessID);
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+var wasmfsOPFSBlobs = new HandleAllocator;
+
+var __wasmfs_opfs_close_blob = blobID => {
+  wasmfsOPFSBlobs.free(blobID);
+};
+
+async function __wasmfs_opfs_flush_access(ctx, accessID, errPtr) {
+  ctx >>>= 0;
+  errPtr >>>= 0;
+  let accessHandle = wasmfsOPFSAccessHandles.get(accessID);
+  try {
+    await accessHandle.flush();
+  } catch {
+    let err = -EIO;
+    (growMemViews(), HEAP32)[((errPtr) >>> 2) >>> 0] = err;
+  }
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+var wasmfsOPFSDirectoryHandles = new HandleAllocator;
+
+var __wasmfs_opfs_free_directory = dirID => {
+  wasmfsOPFSDirectoryHandles.free(dirID);
+};
+
+var wasmfsOPFSFileHandles = new HandleAllocator;
+
+var __wasmfs_opfs_free_file = fileID => {
+  wasmfsOPFSFileHandles.free(fileID);
+};
+
+const EISDIR = 31;
+
+const EEXIST = 20;
+
+const ENOTDIR = 54;
+
+var wasmfsOPFSGetOrCreateDir = async (parent, name, create) => {
+  let parentHandle = wasmfsOPFSDirectoryHandles.get(parent);
+  let childHandle;
+  try {
+    childHandle = await parentHandle.getDirectoryHandle(name, {
+      create
+    });
+  } catch (e) {
+    if (e.name === "NotFoundError") {
+      return -EEXIST;
+    }
+    if (e.name === "TypeMismatchError") {
+      return -ENOTDIR;
+    }
+    return -EIO;
+  }
+  return wasmfsOPFSDirectoryHandles.allocate(childHandle);
+};
+
+var wasmfsOPFSGetOrCreateFile = async (parent, name, create) => {
+  let parentHandle = wasmfsOPFSDirectoryHandles.get(parent);
+  let fileHandle;
+  try {
+    fileHandle = await parentHandle.getFileHandle(name, {
+      create
+    });
+  } catch (e) {
+    if (e.name === "NotFoundError") {
+      return -EEXIST;
+    }
+    if (e.name === "TypeMismatchError") {
+      return -EISDIR;
+    }
+    return -EIO;
+  }
+  return wasmfsOPFSFileHandles.allocate(fileHandle);
+};
+
+async function __wasmfs_opfs_get_child(ctx, parent, namePtr, childTypePtr, childIDPtr) {
+  ctx >>>= 0;
+  namePtr >>>= 0;
+  childTypePtr >>>= 0;
+  childIDPtr >>>= 0;
+  let name = UTF8ToString(namePtr);
+  let childType = 1;
+  let childID = await wasmfsOPFSGetOrCreateFile(parent, name, false);
+  if (childID == -EISDIR) {
+    childType = 2;
+    childID = await wasmfsOPFSGetOrCreateDir(parent, name, false);
+  }
+  (growMemViews(), HEAP32)[((childTypePtr) >>> 2) >>> 0] = childType;
+  (growMemViews(), HEAP32)[((childIDPtr) >>> 2) >>> 0] = childID;
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+var stringToUTF8OnStack = str => {
+  var size = lengthBytesUTF8(str) + 1;
+  var ret = stackAlloc(size);
+  stringToUTF8(str, ret, size);
+  return ret;
+};
+
+async function __wasmfs_opfs_get_entries(ctx, dirID, entriesPtr, errPtr) {
+  ctx >>>= 0;
+  entriesPtr >>>= 0;
+  errPtr >>>= 0;
+  let dirHandle = wasmfsOPFSDirectoryHandles.get(dirID);
+  // TODO: Use 'for await' once Acorn supports that.
+  try {
+    let iter = dirHandle.entries();
+    for (let entry; entry = await iter.next(), !entry.done; ) {
+      let [name, child] = entry.value;
+      let sp = stackSave();
+      let namePtr = stringToUTF8OnStack(name);
+      let type = child.kind == "file" ? 1 : 2;
+      __wasmfs_opfs_record_entry(entriesPtr, namePtr, type);
+      stackRestore(sp);
+    }
+  } catch {
+    let err = -EIO;
+    (growMemViews(), HEAP32)[((errPtr) >>> 2) >>> 0] = err;
+  }
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_get_size_access(ctx, accessID, sizePtr) {
+  ctx >>>= 0;
+  sizePtr >>>= 0;
+  let accessHandle = wasmfsOPFSAccessHandles.get(accessID);
+  let size;
+  try {
+    size = await accessHandle.getSize();
+  } catch {
+    size = -EIO;
+  }
+  (growMemViews(), HEAP64)[((sizePtr) >>> 3) >>> 0] = BigInt(size);
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+function __wasmfs_opfs_get_size_blob(blobID) {
+  var ret = ((() => wasmfsOPFSBlobs.get(blobID).size))();
+  return BigInt(ret);
+}
+
+async function __wasmfs_opfs_get_size_file(ctx, fileID, sizePtr) {
+  ctx >>>= 0;
+  sizePtr >>>= 0;
+  let fileHandle = wasmfsOPFSFileHandles.get(fileID);
+  let size;
+  try {
+    size = (await fileHandle.getFile()).size;
+  } catch {
+    size = -EIO;
+  }
+  (growMemViews(), HEAP64)[((sizePtr) >>> 3) >>> 0] = BigInt(size);
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_init_root_directory(ctx) {
+  ctx >>>= 0;
+  // allocated.length starts off as 1 since 0 is a reserved handle
+  if (wasmfsOPFSDirectoryHandles.allocated.length == 1) {
+    // Closure compiler errors on this as it does not recognize the OPFS
+    // API yet, it seems. Unfortunately an existing annotation for this is in
+    // the closure compiler codebase, and cannot be overridden in user code
+    // (it complains on a duplicate type annotation), so just suppress it.
+    /** @suppress {checkTypes} */ let root = await navigator.storage.getDirectory();
+    wasmfsOPFSDirectoryHandles.allocated.push(root);
+  }
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_insert_directory(ctx, parent, namePtr, childIDPtr) {
+  ctx >>>= 0;
+  namePtr >>>= 0;
+  childIDPtr >>>= 0;
+  let name = UTF8ToString(namePtr);
+  let childID = await wasmfsOPFSGetOrCreateDir(parent, name, true);
+  (growMemViews(), HEAP32)[((childIDPtr) >>> 2) >>> 0] = childID;
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_insert_file(ctx, parent, namePtr, childIDPtr) {
+  ctx >>>= 0;
+  namePtr >>>= 0;
+  childIDPtr >>>= 0;
+  let name = UTF8ToString(namePtr);
+  let childID = await wasmfsOPFSGetOrCreateFile(parent, name, true);
+  (growMemViews(), HEAP32)[((childIDPtr) >>> 2) >>> 0] = childID;
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_move_file(ctx, fileID, newParentID, namePtr, errPtr) {
+  ctx >>>= 0;
+  namePtr >>>= 0;
+  errPtr >>>= 0;
+  let name = UTF8ToString(namePtr);
+  let fileHandle = wasmfsOPFSFileHandles.get(fileID);
+  let newDirHandle = wasmfsOPFSDirectoryHandles.get(newParentID);
+  try {
+    await fileHandle.move(newDirHandle, name);
+  } catch {
+    let err = -EIO;
+    (growMemViews(), HEAP32)[((errPtr) >>> 2) >>> 0] = err;
+  }
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+const EACCES = 2;
+
+var wasmfsOPFSModeSupported;
+
+var wasmfsOPFSCreateSyncAccessHandle = async fileHandle => {
+  // Check if `mode` is supported by the browser by seeing if the browser
+  // reads it from options. A TypeError means the browser rejected the value.
+  async function checkForModeSupport() {
+    let modeRead = false;
+    const options = {
+      get mode() {
+        modeRead = true;
+        return "readwrite-unsafe";
+      }
+    };
+    try {
+      let handle = await fileHandle.createSyncAccessHandle(options);
+      await handle.close();
+    } catch (e) {
+      if (e.name === "TypeError") return false;
+    }
+    return modeRead;
+  }
+  if (wasmfsOPFSModeSupported ??= await checkForModeSupport()) {
+    return fileHandle.createSyncAccessHandle({
+      mode: "readwrite-unsafe"
+    });
+  }
+  return fileHandle.createSyncAccessHandle();
+};
+
+async function __wasmfs_opfs_open_access(ctx, fileID, accessIDPtr) {
+  ctx >>>= 0;
+  accessIDPtr >>>= 0;
+  let fileHandle = wasmfsOPFSFileHandles.get(fileID);
+  let accessID;
+  try {
+    let accessHandle;
+    accessHandle = await wasmfsOPFSCreateSyncAccessHandle(fileHandle);
+    accessID = wasmfsOPFSAccessHandles.allocate(accessHandle);
+  } catch (e) {
+    // TODO: Presumably only one of these will appear in the final API?
+    if (e.name === "InvalidStateError" || e.name === "NoModificationAllowedError") {
+      accessID = -EACCES;
+    } else {
+      accessID = -EIO;
+    }
+  }
+  (growMemViews(), HEAP32)[((accessIDPtr) >>> 2) >>> 0] = accessID;
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_open_blob(ctx, fileID, blobIDPtr) {
+  ctx >>>= 0;
+  blobIDPtr >>>= 0;
+  let fileHandle = wasmfsOPFSFileHandles.get(fileID);
+  let blobID;
+  try {
+    let blob = await fileHandle.getFile();
+    blobID = wasmfsOPFSBlobs.allocate(blob);
+  } catch (e) {
+    if (e.name === "NotAllowedError") {
+      blobID = -EACCES;
+    } else {
+      blobID = -EIO;
+    }
+  }
+  (growMemViews(), HEAP32)[((blobIDPtr) >>> 2) >>> 0] = blobID;
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_open_shared_access(ctx, fileID, accessIDPtr) {
+  ctx >>>= 0;
+  accessIDPtr >>>= 0;
+  let accessID = -1;
+  if (wasmfsOPFSModeSupported !== false) {
+    let fileHandle = wasmfsOPFSFileHandles.get(fileID);
+    try {
+      let accessHandle = await wasmfsOPFSCreateSyncAccessHandle(fileHandle);
+      if (wasmfsOPFSModeSupported) {
+        accessID = wasmfsOPFSAccessHandles.allocate(accessHandle);
+      } else {
+        // Without 'mode' support this handle is exclusive, so release it.
+        await accessHandle.close();
+      }
+    } catch (e) {}
+  }
+  (growMemViews(), HEAP32)[((accessIDPtr) >>> 2) >>> 0] = accessID;
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+function __wasmfs_opfs_read_access(accessID, bufPtr, len, pos) {
+  bufPtr >>>= 0;
+  pos = bigintToI53Checked(pos);
+  let accessHandle = wasmfsOPFSAccessHandles.get(accessID);
+  let data = (growMemViews(), HEAPU8).subarray(bufPtr >>> 0, bufPtr + len >>> 0);
+  try {
+    return accessHandle.read(data, {
+      at: pos
+    });
+  } catch (e) {
+    if (e.name == "TypeError") {
+      return -EINVAL;
+    }
+    return -EIO;
+  }
+}
+
+async function __wasmfs_opfs_read_blob(ctx, blobID, bufPtr, len, pos, nreadPtr) {
+  ctx >>>= 0;
+  bufPtr >>>= 0;
+  pos = bigintToI53Checked(pos);
+  nreadPtr >>>= 0;
+  let blob = wasmfsOPFSBlobs.get(blobID);
+  let slice = blob.slice(pos, pos + len);
+  let nread = 0;
+  try {
+    // TODO: Use ReadableStreamBYOBReader once
+    // https://bugs.chromium.org/p/chromium/issues/detail?id=1189621 is
+    // resolved.
+    let buf = await slice.arrayBuffer();
+    let data = new Uint8Array(buf);
+    (growMemViews(), HEAPU8).set(data, bufPtr >>> 0);
+    nread += data.length;
+  } catch (e) {
+    if (e instanceof RangeError) {
+      nread = -EFAULT;
+    } else {
+      nread = -EIO;
+    }
+  }
+  (growMemViews(), HEAP32)[((nreadPtr) >>> 2) >>> 0] = nread;
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_remove_child(ctx, dirID, namePtr, errPtr) {
+  ctx >>>= 0;
+  namePtr >>>= 0;
+  errPtr >>>= 0;
+  let name = UTF8ToString(namePtr);
+  let dirHandle = wasmfsOPFSDirectoryHandles.get(dirID);
+  try {
+    await dirHandle.removeEntry(name);
+  } catch {
+    let err = -EIO;
+    (growMemViews(), HEAP32)[((errPtr) >>> 2) >>> 0] = err;
+  }
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_set_size_access(ctx, accessID, size, errPtr) {
+  ctx >>>= 0;
+  size = bigintToI53Checked(size);
+  errPtr >>>= 0;
+  let accessHandle = wasmfsOPFSAccessHandles.get(accessID);
+  try {
+    await accessHandle.truncate(size);
+  } catch {
+    let err = -EIO;
+    (growMemViews(), HEAP32)[((errPtr) >>> 2) >>> 0] = err;
+  }
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+async function __wasmfs_opfs_set_size_file(ctx, fileID, size, errPtr) {
+  ctx >>>= 0;
+  size = bigintToI53Checked(size);
+  errPtr >>>= 0;
+  let fileHandle = wasmfsOPFSFileHandles.get(fileID);
+  try {
+    let writable = await fileHandle.createWritable({
+      keepExistingData: true
+    });
+    await writable.truncate(size);
+    await writable.close();
+  } catch {
+    let err = -EIO;
+    (growMemViews(), HEAP32)[((errPtr) >>> 2) >>> 0] = err;
+  }
+  wasmfsOPFSProxyFinish(ctx);
+}
+
+function __wasmfs_opfs_write_access(accessID, bufPtr, len, pos) {
+  bufPtr >>>= 0;
+  pos = bigintToI53Checked(pos);
+  let accessHandle = wasmfsOPFSAccessHandles.get(accessID);
+  let data = (growMemViews(), HEAPU8).subarray(bufPtr >>> 0, bufPtr + len >>> 0);
+  try {
+    return accessHandle.write(data, {
+      at: pos
+    });
+  } catch (e) {
+    if (e.name == "TypeError") {
+      return -EINVAL;
+    }
+    return -EIO;
+  }
+}
+
+var FS_stdin_getChar_buffer = [];
+
+/** @type {function(string, boolean=, number=)} */ var intArrayFromString = (stringy, dontAddNull, length) => {
+  var len = length > 0 ? length : lengthBytesUTF8(stringy) + 1;
+  var u8array = new Array(len);
+  var numBytesWritten = stringToUTF8Array(stringy, u8array, 0, u8array.length);
+  if (dontAddNull) u8array.length = numBytesWritten;
+  return u8array;
+};
+
+var FS_stdin_getChar = () => {
+  if (!FS_stdin_getChar_buffer.length) {
+    var result = null;
+    if (ENVIRONMENT_IS_NODE) {
+      // we will read data by chunks of BUFSIZE
+      var BUFSIZE = 256;
+      var buf = Buffer.alloc(BUFSIZE);
+      var bytesRead = 0;
+      try {
+        bytesRead = fs.readSync(process.stdin.fd, buf, 0, BUFSIZE);
+      } catch (e) {
+        // Cross-platform differences: on Windows, reading EOF throws an
+        // exception, but on other OSes, reading EOF returns 0. Uniformize
+        // behavior by treating the EOF exception to return 0.
+        if (e.toString().includes("EOF")) bytesRead = 0; else throw e;
+      }
+      if (bytesRead > 0) {
+        result = buf.toString("utf-8", 0, bytesRead);
+      }
+    } else if (globalThis.window?.prompt) {
+      // Browser.
+      result = window.prompt("Input: ");
+      // returns null on cancel
+      if (result !== null) {
+        result += "\n";
+      }
+    } else {}
+    if (!result) {
+      return null;
+    }
+    FS_stdin_getChar_buffer = intArrayFromString(result, true);
+  }
+  return FS_stdin_getChar_buffer.shift();
+};
+
+var __wasmfs_stdin_get_char = () => {
+  // Return the read character, or -1 to indicate EOF.
+  var c = FS_stdin_getChar();
+  if (typeof c === "number") {
+    return c;
+  }
+  return -1;
+};
+
+function __wasmfs_thread_utils_heartbeat(queue) {
+  queue >>>= 0;
+  var intervalID = setInterval(() => {
+    if (ABORT) {
+      clearInterval(intervalID);
+    } else {
+      _emscripten_proxy_execute_queue(queue);
+    }
+  }, 50);
+}
+
+const ENOSYS = 52;
 
 const __WASI_CLOCKID_REALTIME = 0;
 
@@ -7960,6 +3343,13 @@ var runEmAsmFunction = (code, sigPtr, argbuf) => {
 };
 
 function _emscripten_asm_const_int(code, sigPtr, argbuf) {
+  code >>>= 0;
+  sigPtr >>>= 0;
+  argbuf >>>= 0;
+  return runEmAsmFunction(code, sigPtr, argbuf);
+}
+
+function _emscripten_asm_const_ptr(code, sigPtr, argbuf) {
   code >>>= 0;
   sigPtr >>>= 0;
   argbuf >>>= 0;
@@ -8324,6 +3714,11 @@ var _emscripten_destroy_web_audio_node = objectHandle => {
   delete emAudio[objectHandle];
 };
 
+function _emscripten_err(str) {
+  str >>>= 0;
+  return err(UTF8ToString(str));
+}
+
 const EMSCRIPTEN_EVENT_TARGET_DOCUMENT = 1;
 
 const EMSCRIPTEN_RESULT_NOT_SUPPORTED = -1;
@@ -8498,13 +3893,6 @@ var getBoundingClientRect = e => specialHTMLTargets.includes(e) ? {
   "top": 0
 } : e.getBoundingClientRect();
 
-var stringToUTF8OnStack = str => {
-  var size = lengthBytesUTF8(str) + 1;
-  var ret = stackAlloc(size);
-  stringToUTF8(str, ret, size);
-  return ret;
-};
-
 const EMSCRIPTEN_EVENT_TARGET_WINDOW = 2;
 
 var maybeCStringToJsString = cString => cString > EMSCRIPTEN_EVENT_TARGET_WINDOW ? UTF8ToString(cString) : cString;
@@ -8528,7 +3916,7 @@ var getCanvasSizeCallingThread = (target, width, height) => {
 };
 
 function getCanvasSizeMainThread(target, width, height) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(37, 0, 1, target, width, height);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(4, 0, 1, target, width, height);
   return getCanvasSizeCallingThread(target, width, height);
 }
 
@@ -8594,7 +3982,7 @@ var setCanvasElementSizeCallingThread = (target, width, height) => {
 };
 
 function setCanvasElementSizeMainThread(target, width, height) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(38, 0, 1, target, width, height);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(5, 0, 1, target, width, height);
   return setCanvasElementSizeCallingThread(target, width, height);
 }
 
@@ -8769,7 +4157,7 @@ var JSEvents_requestFullscreen = (target, strategy) => {
 };
 
 function _emscripten_exit_fullscreen() {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(36, 0, 1);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(3, 0, 1);
   if (!JSEvents.fullscreenEnabled()) return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
   // Make sure no queued up calls will fire after this.
   JSEvents.removeDeferredCalls(JSEvents_requestFullscreen);
@@ -8799,7 +4187,7 @@ var requestPointerLock = target => {
 };
 
 function _emscripten_exit_pointerlock() {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(39, 0, 1);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(6, 0, 1);
   // Make sure no queued up calls will fire after this.
   JSEvents.removeDeferredCalls(requestPointerLock);
   if (!document.exitPointerLock) return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
@@ -8837,7 +4225,7 @@ var fillBatteryEventData = (eventStruct, battery) => {
 var hasBatteryAPI = () => globalThis.navigator?.getBattery;
 
 function _emscripten_get_battery_status(batteryState) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(40, 0, 1, batteryState);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(7, 0, 1, batteryState);
   batteryState >>>= 0;
   if (!hasBatteryAPI()) return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
   if (!batteryManager) {
@@ -8851,12 +4239,12 @@ function _emscripten_get_battery_status(batteryState) {
 }
 
 function _emscripten_get_device_pixel_ratio() {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(41, 0, 1);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(8, 0, 1);
   return globalThis.devicePixelRatio ?? 1;
 }
 
 function _emscripten_get_element_css_size(target, width, height) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(42, 0, 1, target, width, height);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(9, 0, 1, target, width, height);
   target >>>= 0;
   width >>>= 0;
   height >>>= 0;
@@ -8893,7 +4281,7 @@ var fillFullscreenChangeEventData = eventStruct => {
 };
 
 function _emscripten_get_fullscreen_status(fullscreenStatus) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(43, 0, 1, fullscreenStatus);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(10, 0, 1, fullscreenStatus);
   fullscreenStatus >>>= 0;
   if (!JSEvents.fullscreenEnabled()) return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
   fillFullscreenChangeEventData(fullscreenStatus);
@@ -8920,7 +4308,7 @@ var fillGamepadEventData = (eventStruct, e) => {
 };
 
 function _emscripten_get_gamepad_status(index, gamepadState) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(44, 0, 1, index, gamepadState);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(11, 0, 1, index, gamepadState);
   gamepadState >>>= 0;
   // INVALID_PARAM is returned on a Gamepad index that never was there.
   if (index < 0 || index >= JSEvents.lastGamepadState.length) return EMSCRIPTEN_RESULT_INVALID_PARAM;
@@ -8951,7 +4339,7 @@ function _emscripten_get_main_loop_timing(mode, value) {
 }
 
 function _emscripten_get_num_gamepads() {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(45, 0, 1);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(12, 0, 1);
   // N.B. Do not call emscripten_get_num_gamepads() unless having first called
   // emscripten_sample_gamepad_data(), and that has returned EMSCRIPTEN_RESULT_SUCCESS.
   // Otherwise the following line will throw an exception.
@@ -8959,6 +4347,8 @@ function _emscripten_get_num_gamepads() {
 }
 
 const SDL_FULLSCREEN = 8388608;
+
+var preloadPlugins = [];
 
 /** @param {number=} timeout */ var safeSetTimeout = (func, timeout) => {
   runtimeKeepalivePush();
@@ -9379,6 +4769,621 @@ var Browser = {
   }
 };
 
+var FS_mknod = (path, mode, dev) => FS.handleError(withStackSave(() => {
+  var pathBuffer = stringToUTF8OnStack(path);
+  return __wasmfs_mknod(pathBuffer, mode, dev);
+}));
+
+const S_IALLUGO = 4095;
+
+const S_IFREG = 32768;
+
+const S_IRUGO = 292;
+
+const S_IWUGO = 146;
+
+var FS_create = (path, mode = S_IRUGO | S_IWUGO) => {
+  mode &= S_IALLUGO;
+  mode |= S_IFREG;
+  return FS_mknod(path, mode, 0);
+};
+
+const S_IXUGO = 73;
+
+var FS_getMode = (canRead, canWrite) => {
+  var mode = 0;
+  if (canRead) mode |= S_IRUGO | S_IXUGO;
+  if (canWrite) mode |= S_IWUGO;
+  return mode;
+};
+
+var FS_fileDataToTypedArray = data => {
+  if (typeof data === "string") {
+    data = intArrayFromString(data, true);
+  }
+  if (!data.subarray) {
+    data = new Uint8Array(data);
+  }
+  return data;
+};
+
+var FS_writeFile = (path, data) => {
+  var sp = stackSave();
+  var pathBuffer = stringToUTF8OnStack(path);
+  data = FS_fileDataToTypedArray(data);
+  var len = data.length;
+  var dataBuffer = _malloc(len);
+  (growMemViews(), HEAPU8).set(data, dataBuffer >>> 0);
+  var ret = __wasmfs_write_file(pathBuffer, dataBuffer, len);
+  _free(dataBuffer);
+  stackRestore(sp);
+  return ret;
+};
+
+var FS_createDataFile = (parent, name, fileData = undefined, canRead = undefined, canWrite = undefined, canOwn = undefined) => {
+  var pathName = name ? parent + "/" + name : parent;
+  var mode = FS_getMode(canRead, canWrite);
+  if (!wasmFSPreloadingFlushed) {
+    // WasmFS code in the wasm is not ready to be called yet. Cache the
+    // files we want to create here in JS, and WasmFS will read them
+    // later.
+    wasmFSPreloadedFiles.push({
+      pathName,
+      fileData,
+      mode
+    });
+  } else {
+    // WasmFS is already running, so create the file normally.
+    FS_create(pathName, mode);
+    FS_writeFile(pathName, fileData);
+  }
+};
+
+var FS_handledByPreloadPlugin = async (byteArray, fullname) => {
+  // Ensure plugins are ready.
+  if (typeof Browser !== "undefined") Browser.init();
+  for (var plugin of preloadPlugins) {
+    if (plugin["canHandle"](fullname)) {
+      return plugin["handle"](byteArray, fullname);
+    }
+  }
+  // If no plugin handled this file then return the original/unmodified
+  // byteArray.
+  return byteArray;
+};
+
+var PATH = {
+  isAbs: path => path.charAt(0) === "/",
+  splitPath: filename => {
+    var splitPathRe = /^(\/?|)([\s\S]*?)((?:\.{1,2}|[^\/]+?|)(\.[^.\/]*|))(?:[\/]*)$/;
+    return splitPathRe.exec(filename).slice(1);
+  },
+  normalizeArray: (parts, allowAboveRoot) => {
+    // if the path tries to go above the root, `up` ends up > 0
+    var up = 0;
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var last = parts[i];
+      if (last === ".") {
+        parts.splice(i, 1);
+      } else if (last === "..") {
+        parts.splice(i, 1);
+        up++;
+      } else if (up) {
+        parts.splice(i, 1);
+        up--;
+      }
+    }
+    // if the path is allowed to go above the root, restore leading ..s
+    if (allowAboveRoot) {
+      for (;up; up--) {
+        parts.unshift("..");
+      }
+    }
+    return parts;
+  },
+  normalize: path => {
+    var isAbsolute = PATH.isAbs(path), trailingSlash = path.slice(-1) === "/";
+    // Normalize the path
+    path = PATH.normalizeArray(path.split("/").filter(p => !!p), !isAbsolute).join("/");
+    if (!path && !isAbsolute) {
+      path = ".";
+    }
+    if (path && trailingSlash) {
+      path += "/";
+    }
+    return (isAbsolute ? "/" : "") + path;
+  },
+  dirname: path => {
+    var result = PATH.splitPath(path), root = result[0], dir = result[1];
+    if (!root && !dir) {
+      // No dirname whatsoever
+      return ".";
+    }
+    if (dir) {
+      // It has a dirname, strip trailing slash
+      dir = dir.slice(0, -1);
+    }
+    return root + dir;
+  },
+  basename: path => path && path.match(/([^\/]+|\/)\/*$/)[1],
+  join: (...paths) => PATH.normalize(paths.join("/")),
+  join2: (l, r) => PATH.normalize(l + "/" + r)
+};
+
+var asyncLoad = async url => {
+  var arrayBuffer = await readAsync(url);
+  return new Uint8Array(arrayBuffer);
+};
+
+var getUniqueRunDependency = id => id;
+
+var FS_preloadFile = async (parent, name, url, canRead = undefined, canWrite = undefined, dontCreateFile = undefined, canOwn = undefined, preFinish = undefined) => {
+  // TODO we should allow people to just pass in a complete filename instead
+  // of parent and name being that we just join them anyways
+  var fullname = name ? PATH_FS.resolve(PATH.join2(parent, name)) : parent;
+  var dep = getUniqueRunDependency(`cp ${fullname}`);
+  // might have several active requests for the same fullname
+  addRunDependency(dep);
+  try {
+    var byteArray = url;
+    if (typeof url === "string") {
+      byteArray = await asyncLoad(url);
+    }
+    byteArray = await FS_handledByPreloadPlugin(byteArray, fullname);
+    preFinish?.();
+    if (!dontCreateFile) {
+      FS_createDataFile(parent, name, byteArray, canRead, canWrite, canOwn);
+    }
+  } finally {
+    removeRunDependency(dep);
+  }
+};
+
+var FS_createPreloadedFile = (parent, name, url, canRead = undefined, canWrite = undefined, onload = undefined, onerror = undefined, dontCreateFile = undefined, canOwn = undefined, preFinish = undefined) => {
+  FS_preloadFile(parent, name, url, canRead, canWrite, dontCreateFile, canOwn, preFinish).then(onload).catch(onerror);
+};
+
+const S_IRWXUGO = 511;
+
+var FS_mkdir = (path, mode = S_IRWXUGO) => FS.handleError(withStackSave(() => {
+  var buffer = stringToUTF8OnStack(path);
+  return __wasmfs_mkdir(buffer, mode);
+}));
+
+/**
+   * @param {number=} mode Optionally, the mode to create in. Uses mkdir's
+   *                       default if not set.
+   */ var FS_mkdirTree = (path, mode = S_IRWXUGO) => {
+  var dirs = path.split("/");
+  var d = "";
+  for (var dir of dirs) {
+    if (!dir) continue;
+    if (d || PATH.isAbs(path)) d += "/";
+    d += dir;
+    try {
+      FS_mkdir(d, mode);
+    } catch (e) {
+      if (e.errno != EEXIST) throw e;
+    }
+  }
+};
+
+const O_APPEND = 1024;
+
+const O_CREAT = 64;
+
+const O_RDONLY = 0;
+
+const O_RDWR = 2;
+
+const O_TRUNC = 512;
+
+const O_WRONLY = 1;
+
+var FS_modeStringToFlags = str => {
+  if (typeof str !== "string") return str;
+  var flagModes = {
+    "r": O_RDONLY,
+    "r+": O_RDWR,
+    "w": O_TRUNC | O_CREAT | O_WRONLY,
+    "w+": O_TRUNC | O_CREAT | O_RDWR,
+    "a": O_APPEND | O_CREAT | O_WRONLY,
+    "a+": O_APPEND | O_CREAT | O_RDWR
+  };
+  var flags = flagModes[str];
+  if (typeof flags === "undefined") {
+    throw new Error(`Unknown file open mode: ${str}`);
+  }
+  return flags;
+};
+
+var FS_unlink = path => withStackSave(() => {
+  var buffer = stringToUTF8OnStack(path);
+  return __wasmfs_unlink(buffer);
+});
+
+var MEMFS = {
+  createBackend(opts) {
+    return _wasmfs_create_memory_backend();
+  }
+};
+
+var readI53FromI64 = ptr => (growMemViews(), HEAPU32)[((ptr) >>> 2) >>> 0] + (growMemViews(), 
+HEAP32)[(((ptr) + (4)) >>> 2) >>> 0] * 4294967296;
+
+var readI53FromU64 = ptr => (growMemViews(), HEAPU32)[((ptr) >>> 2) >>> 0] + (growMemViews(), 
+HEAPU32)[(((ptr) + (4)) >>> 2) >>> 0] * 4294967296;
+
+var wasmFSDeviceStreams = {};
+
+var wasmFSDevices = {};
+
+var FS = {
+  ErrnoError: class extends Error {
+    name="ErrnoError";
+    message="FS error";
+    constructor(code) {
+      super();
+      this.errno = code;
+    }
+  },
+  handleError(returnValue) {
+    // Assume errors correspond to negative returnValues
+    // since some functions like _wasmfs_open() return positive
+    // numbers on success (some callers of this function may need to negate the parameter).
+    if (returnValue < 0) {
+      throw new FS.ErrnoError(-returnValue);
+    }
+    return returnValue;
+  },
+  createDataFile(parent, name, fileData = undefined, canRead = undefined, canWrite = undefined, canOwn = undefined) {
+    FS_createDataFile(parent, name, fileData, canRead, canWrite, canOwn);
+  },
+  createPath(parent, path, canRead = undefined, canWrite = undefined) {
+    // Cache file path directory names.
+    var parts = path.split("/").reverse();
+    while (parts.length) {
+      var part = parts.pop();
+      if (!part) continue;
+      var current = PATH.join2(parent, part);
+      if (!wasmFSPreloadingFlushed) {
+        wasmFSPreloadedDirs.push({
+          parentPath: parent,
+          childName: part
+        });
+      } else {
+        try {
+          FS.mkdir(current);
+        } catch (e) {
+          if (e.errno != EEXIST) throw e;
+        }
+      }
+      parent = current;
+    }
+    return current;
+  },
+  createPreloadedFile(parent, name, url, canRead = undefined, canWrite = undefined, onload = undefined, onerror = undefined, dontCreateFile = undefined, canOwn = undefined, preFinish = undefined) {
+    return FS_createPreloadedFile(parent, name, url, canRead, canWrite, onload, onerror, dontCreateFile, canOwn, preFinish);
+  },
+  async preloadFile(parent, name, url, canRead = undefined, canWrite = undefined, dontCreateFile = undefined, canOwn = undefined, preFinish = undefined) {
+    return FS_preloadFile(parent, name, url, canRead, canWrite, dontCreateFile, canOwn, preFinish);
+  },
+  readFile(path, opts = {}) {
+    opts.encoding ??= "binary";
+    if (opts.encoding !== "utf8" && opts.encoding !== "binary") {
+      throw new Error(`Invalid encoding type "${opts.encoding}"`);
+    }
+    var buf, length;
+    // Copy the file into a JS buffer on the heap.
+    withStackSave(() => {
+      var bufPtr = stackAlloc(4);
+      var sizePtr = stackAlloc(4);
+      FS.handleError(-__wasmfs_read_file(stringToUTF8OnStack(path), bufPtr, sizePtr));
+      buf = (growMemViews(), HEAPU32)[((bufPtr) >>> 2) >>> 0];
+      length = readI53FromI64(sizePtr);
+    });
+    // Default return type is binary.
+    // The buffer contents exist 8 bytes after the returned pointer.
+    return opts.encoding === "utf8" ? UTF8ToString(buf, length) : (growMemViews(), HEAPU8).slice(buf, buf + length);
+  },
+  cwd: () => UTF8ToString(__wasmfs_get_cwd()),
+  mkdir: (path, mode = S_IRWXUGO) => FS_mkdir(path, mode),
+  mkdirTree: (path, mode = S_IRWXUGO) => FS_mkdirTree(path, mode),
+  rmdir: path => FS.handleError(withStackSave(() => __wasmfs_rmdir(stringToUTF8OnStack(path)))),
+  open: (path, flags, mode = S_IRUGO | S_IWUGO) => withStackSave(() => {
+    flags = FS_modeStringToFlags(flags);
+    var buffer = stringToUTF8OnStack(path);
+    var fd = FS.handleError(__wasmfs_open(buffer, flags, mode));
+    return {
+      fd
+    };
+  }),
+  create: (path, mode = S_IRUGO | S_IWUGO) => FS_create(path, mode),
+  close: stream => FS.handleError(-__wasmfs_close(stream.fd)),
+  unlink: path => FS_unlink(path),
+  chdir: path => withStackSave(() => __wasmfs_chdir(stringToUTF8OnStack(path))),
+  read(stream, buffer, offset, length, position = undefined) {
+    var seeking = typeof position !== "undefined";
+    var dataBuffer = _malloc(length);
+    var bytesRead;
+    if (seeking) {
+      bytesRead = __wasmfs_pread(stream.fd, dataBuffer, length, BigInt(position));
+    } else {
+      bytesRead = __wasmfs_read(stream.fd, dataBuffer, length);
+    }
+    if (bytesRead > 0) {
+      buffer.set((growMemViews(), HEAPU8).subarray(dataBuffer >>> 0, dataBuffer + bytesRead >>> 0), offset);
+    }
+    _free(dataBuffer);
+    return FS.handleError(bytesRead);
+  },
+  write(stream, buffer, offset, length, position = undefined, canOwn = undefined) {
+    var seeking = typeof position !== "undefined";
+    var dataBuffer = _malloc(length);
+    for (var i = 0; i < length; i++) {
+      (growMemViews(), HEAP8)[(dataBuffer) + (i) >>> 0] = buffer[offset + i];
+    }
+    var bytesRead;
+    if (seeking) {
+      bytesRead = __wasmfs_pwrite(stream.fd, dataBuffer, length, BigInt(position));
+    } else {
+      bytesRead = __wasmfs_write(stream.fd, dataBuffer, length);
+    }
+    _free(dataBuffer);
+    return FS.handleError(bytesRead);
+  },
+  writeFile: (path, data) => FS_writeFile(path, data),
+  mmap: (stream, length, offset, prot, flags) => {
+    var buf = FS.handleError(__wasmfs_mmap(length, prot, flags, stream.fd, BigInt(offset)));
+    return {
+      ptr: buf,
+      allocated: true
+    };
+  },
+  msync: (stream, bufferPtr, offset, length, mmapFlags) => FS.handleError(__wasmfs_msync(bufferPtr, length, mmapFlags)),
+  munmap: (addr, length) => (FS.handleError(__wasmfs_munmap(addr, length))),
+  symlink: (target, linkpath) => withStackSave(() => (__wasmfs_symlink(stringToUTF8OnStack(target), stringToUTF8OnStack(linkpath)))),
+  readlink(path) {
+    return withStackSave(() => {
+      var bufPtr = stackAlloc(4);
+      FS.handleError(__wasmfs_readlink(stringToUTF8OnStack(path), bufPtr));
+      var readBuffer = (growMemViews(), HEAPU32)[((bufPtr) >>> 2) >>> 0];
+      return UTF8ToString(readBuffer);
+    });
+  },
+  statBufToObject(statBuf) {
+    // i53/u53 are enough for times and ino in practice.
+    return {
+      dev: (growMemViews(), HEAPU32)[((statBuf) >>> 2) >>> 0],
+      mode: (growMemViews(), HEAPU32)[(((statBuf) + (4)) >>> 2) >>> 0],
+      nlink: (growMemViews(), HEAPU32)[(((statBuf) + (8)) >>> 2) >>> 0],
+      uid: (growMemViews(), HEAPU32)[(((statBuf) + (12)) >>> 2) >>> 0],
+      gid: (growMemViews(), HEAPU32)[(((statBuf) + (16)) >>> 2) >>> 0],
+      rdev: (growMemViews(), HEAPU32)[(((statBuf) + (20)) >>> 2) >>> 0],
+      size: readI53FromI64((statBuf) + (24)),
+      blksize: (growMemViews(), HEAP32)[(((statBuf) + (32)) >>> 2) >>> 0],
+      blocks: (growMemViews(), HEAP32)[(((statBuf) + (36)) >>> 2) >>> 0],
+      atime: readI53FromI64((statBuf) + (40)),
+      mtime: readI53FromI64((statBuf) + (56)),
+      ctime: readI53FromI64((statBuf) + (72)),
+      ino: readI53FromU64((statBuf) + (88))
+    };
+  },
+  stat(path) {
+    return withStackSave(() => {
+      var statBuf = stackAlloc(96);
+      FS.handleError(__wasmfs_stat(stringToUTF8OnStack(path), statBuf));
+      return FS.statBufToObject(statBuf);
+    });
+  },
+  lstat(path) {
+    return withStackSave(() => {
+      var statBuf = stackAlloc(96);
+      FS.handleError(__wasmfs_lstat(stringToUTF8OnStack(path), statBuf));
+      return FS.statBufToObject(statBuf);
+    });
+  },
+  chmod(path, mode) {
+    return FS.handleError(withStackSave(() => {
+      var buffer = stringToUTF8OnStack(path);
+      return __wasmfs_chmod(buffer, mode);
+    }));
+  },
+  lchmod(path, mode) {
+    return FS.handleError(withStackSave(() => {
+      var buffer = stringToUTF8OnStack(path);
+      return __wasmfs_lchmod(buffer, mode);
+    }));
+  },
+  fchmod(fd, mode) {
+    return FS.handleError(__wasmfs_fchmod(fd, mode));
+  },
+  utime: (path, atime, mtime) => (FS.handleError(withStackSave(() => (__wasmfs_utime(stringToUTF8OnStack(path), atime, mtime))))),
+  truncate(path, len) {
+    return FS.handleError(withStackSave(() => (__wasmfs_truncate(stringToUTF8OnStack(path), BigInt(len)))));
+  },
+  ftruncate(fd, len) {
+    return FS.handleError(__wasmfs_ftruncate(fd, BigInt(len)));
+  },
+  readdir: path => withStackSave(() => {
+    var pathBuffer = stringToUTF8OnStack(path);
+    var entries = [];
+    var state = __wasmfs_readdir_start(pathBuffer);
+    if (!state) {
+      // TODO: The old FS threw an ErrnoError here.
+      throw new Error("No such directory");
+    }
+    var entry;
+    while (entry = __wasmfs_readdir_get(state)) {
+      entries.push(UTF8ToString(entry));
+    }
+    __wasmfs_readdir_finish(state);
+    return entries;
+  }),
+  mount: (type, opts, mountpoint) => {
+    var backendPointer = type.createBackend(opts);
+    return FS.handleError(withStackSave(() => __wasmfs_mount(stringToUTF8OnStack(mountpoint), backendPointer)));
+  },
+  unmount: mountpoint => (FS.handleError(withStackSave(() => _wasmfs_unmount(stringToUTF8OnStack(mountpoint))))),
+  mknod: (path, mode, dev) => FS_mknod(path, mode, dev),
+  makedev: (ma, mi) => ((ma) << 8 | (mi)),
+  registerDevice(dev, ops) {
+    var backendPointer = _wasmfs_create_jsimpl_backend();
+    var definedOps = {
+      userRead: ops.read,
+      userWrite: ops.write,
+      allocFile: file => {
+        wasmFSDeviceStreams[file] = {};
+      },
+      freeFile: file => {
+        wasmFSDeviceStreams[file] = undefined;
+      },
+      getSize: file => {},
+      // Devices cannot be resized.
+      setSize: (file, size) => 0,
+      read: (file, buffer, length, offset) => {
+        var bufferArray = (growMemViews(), HEAP8).subarray(buffer >>> 0, buffer + length >>> 0);
+        try {
+          var bytesRead = definedOps.userRead(wasmFSDeviceStreams[file], bufferArray, 0, length, offset);
+        } catch (e) {
+          return -e.errno;
+        }
+        (growMemViews(), HEAP8).set(bufferArray, buffer >>> 0);
+        return bytesRead;
+      },
+      write: (file, buffer, length, offset) => {
+        var bufferArray = (growMemViews(), HEAP8).subarray(buffer >>> 0, buffer + length >>> 0);
+        try {
+          var bytesWritten = definedOps.userWrite(wasmFSDeviceStreams[file], bufferArray, 0, length, offset);
+        } catch (e) {
+          return -e.errno;
+        }
+        (growMemViews(), HEAP8).set(bufferArray, buffer >>> 0);
+        return bytesWritten;
+      }
+    };
+    wasmFS$backends[backendPointer] = definedOps;
+    wasmFSDevices[dev] = backendPointer;
+  },
+  createDevice(parent, name, input = undefined, output = undefined) {
+    if (typeof parent !== "string") {
+      // The old API allowed parents to be objects, which do not exist in WasmFS.
+      throw new Error("Only string paths are accepted");
+    }
+    var path = PATH.join2(parent, name);
+    var mode = FS_getMode(!!input, !!output);
+    FS.createDevice.major ??= 64;
+    var dev = FS.makedev(FS.createDevice.major++, 0);
+    // Create a fake device with a set of stream ops to emulate
+    // the old API's createDevice().
+    FS.registerDevice(dev, {
+      read(stream, buffer, offset, length, pos) {
+        var bytesRead = 0;
+        for (var i = 0; i < length; i++) {
+          var result;
+          try {
+            result = input();
+          } catch (e) {
+            throw new FS.ErrnoError(EIO);
+          }
+          if (result === undefined && !bytesRead) {
+            throw new FS.ErrnoError(EAGAIN);
+          }
+          if (result === null || result === undefined) break;
+          bytesRead++;
+          buffer[offset + i] = result;
+        }
+        return bytesRead;
+      },
+      write(stream, buffer, offset, length, pos) {
+        for (var i = 0; i < length; i++) {
+          try {
+            output(buffer[offset + i]);
+          } catch (e) {
+            throw new FS.ErrnoError(EIO);
+          }
+        }
+        return i;
+      }
+    });
+    return FS.mkdev(path, mode, dev);
+  },
+  mkdev(path, mode = undefined, dev = undefined) {
+    if (typeof dev === "undefined") {
+      dev = mode;
+      mode = S_IRUGO | S_IWUGO;
+    }
+    var deviceBackend = wasmFSDevices[dev];
+    if (!deviceBackend) {
+      throw new Error("Invalid device ID.");
+    }
+    return FS.handleError(withStackSave(() => (_wasmfs_create_file(stringToUTF8OnStack(path), mode, deviceBackend))));
+  },
+  rename(oldPath, newPath) {
+    return FS.handleError(withStackSave(() => {
+      var oldPathBuffer = stringToUTF8OnStack(oldPath);
+      var newPathBuffer = stringToUTF8OnStack(newPath);
+      return __wasmfs_rename(oldPathBuffer, newPathBuffer);
+    }));
+  },
+  llseek(stream, offset, whence) {
+    return FS.handleError(__wasmfs_llseek(stream.fd, BigInt(offset), whence));
+  }
+};
+
+var PATH_FS = {
+  resolve: (...args) => {
+    var resolvedPath = "", resolvedAbsolute = false;
+    for (var i = args.length - 1; i >= -1 && !resolvedAbsolute; i--) {
+      var path = (i >= 0) ? args[i] : FS.cwd();
+      // Skip empty and invalid entries
+      if (typeof path !== "string") {
+        throw new TypeError("Arguments to path.resolve must be strings");
+      } else if (!path) {
+        return "";
+      }
+      resolvedPath = path + "/" + resolvedPath;
+      resolvedAbsolute = PATH.isAbs(path);
+    }
+    // At this point the path should be resolved to a full absolute path, but
+    // handle relative paths to be safe (might happen when process.cwd() fails)
+    resolvedPath = PATH.normalizeArray(resolvedPath.split("/").filter(p => !!p), !resolvedAbsolute).join("/");
+    return ((resolvedAbsolute ? "/" : "") + resolvedPath) || ".";
+  },
+  relative: (from, to) => {
+    from = PATH_FS.resolve(from).slice(1);
+    to = PATH_FS.resolve(to).slice(1);
+    function trim(arr) {
+      var start = 0;
+      for (;start < arr.length; start++) {
+        if (arr[start] !== "") break;
+      }
+      var end = arr.length - 1;
+      for (;end >= 0; end--) {
+        if (arr[end] !== "") break;
+      }
+      if (start > end) return [];
+      return arr.slice(start, end - start + 1);
+    }
+    var fromParts = trim(from.split("/"));
+    var toParts = trim(to.split("/"));
+    var length = Math.min(fromParts.length, toParts.length);
+    var samePartsLength = length;
+    for (var i = 0; i < length; i++) {
+      if (fromParts[i] !== toParts[i]) {
+        samePartsLength = i;
+        break;
+      }
+    }
+    var outputParts = [];
+    for (var i = samePartsLength; i < fromParts.length; i++) {
+      outputParts.push("..");
+    }
+    outputParts = outputParts.concat(toParts.slice(samePartsLength));
+    return outputParts.join("/");
+  }
+};
+
 var getPreloadedImageData = (path, w, h) => {
   path = PATH_FS.resolve(path);
   var canvas = /** @type {HTMLCanvasElement} */ (Browser.preloadedImages[path]);
@@ -9392,21 +5397,16 @@ var getPreloadedImageData = (path, w, h) => {
   return buf;
 };
 
-function _emscripten_get_preloaded_image_data_from_FILE(file, w, h) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(46, 0, 1, file, w, h);
-  file >>>= 0;
+function _emscripten_get_preloaded_image_data(path, w, h) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(13, 0, 1, path, w, h);
+  path >>>= 0;
   w >>>= 0;
   h >>>= 0;
-  var fd = _fileno(file);
-  var stream = FS.getStream(fd);
-  if (stream) {
-    return getPreloadedImageData(stream.path, w, h);
-  }
-  return 0;
+  return getPreloadedImageData(UTF8ToString(path), w, h);
 }
 
 function _emscripten_get_screen_size(width, height) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(47, 0, 1, width, height);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(14, 0, 1, width, height);
   width >>>= 0;
   height >>>= 0;
   (growMemViews(), HEAP32)[((width) >>> 2) >>> 0] = screen.width;
@@ -12163,6 +8163,11 @@ var _emscripten_has_asyncify = () => 0;
 
 var _emscripten_num_logical_cores = () => ENVIRONMENT_IS_NODE ? require("node:os").cpus().length : navigator["hardwareConcurrency"];
 
+function _emscripten_out(str) {
+  str >>>= 0;
+  return out(UTF8ToString(str));
+}
+
 const EMSCRIPTEN_RESULT_DEFERRED = 1;
 
 const EMSCRIPTEN_RESULT_FAILED_NOT_DEFERRED = -2;
@@ -12187,7 +8192,7 @@ var doRequestFullscreen = (target, strategy) => {
 };
 
 function _emscripten_request_fullscreen_strategy(target, deferUntilInEventHandler, fullscreenStrategy) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(48, 0, 1, target, deferUntilInEventHandler, fullscreenStrategy);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(15, 0, 1, target, deferUntilInEventHandler, fullscreenStrategy);
   target >>>= 0;
   fullscreenStrategy >>>= 0;
   var strategy = {
@@ -12203,7 +8208,7 @@ function _emscripten_request_fullscreen_strategy(target, deferUntilInEventHandle
 }
 
 function _emscripten_request_pointerlock(target, deferUntilInEventHandler) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(49, 0, 1, target, deferUntilInEventHandler);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(16, 0, 1, target, deferUntilInEventHandler);
   target >>>= 0;
   target = findEventTarget(target);
   if (!target) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
@@ -12296,7 +8301,7 @@ function _emscripten_run_script_string(ptr) {
 }
 
 /** @suppress {checkTypes} */ function _emscripten_sample_gamepad_data() {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(50, 0, 1);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(17, 0, 1);
   try {
     if (navigator.getGamepads) {
       return (JSEvents.lastGamepadState = navigator.getGamepads()) ? EMSCRIPTEN_RESULT_SUCCESS : EMSCRIPTEN_RESULT_NOT_SUPPORTED;
@@ -12335,7 +8340,7 @@ var registerBeforeUnloadEventCallback = (target, userData, useCapture, callbackf
 };
 
 function _emscripten_set_beforeunload_callback_on_thread(userData, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(51, 0, 1, userData, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(18, 0, 1, userData, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -12374,7 +8379,7 @@ var registerFocusEventCallback = (target, userData, useCapture, callbackfunc, ev
 };
 
 function _emscripten_set_blur_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(52, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(19, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12434,7 +8439,7 @@ var registerDeviceMotionEventCallback = (target, userData, useCapture, callbackf
 };
 
 function _emscripten_set_devicemotion_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(53, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(20, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -12442,7 +8447,7 @@ function _emscripten_set_devicemotion_callback_on_thread(userData, useCapture, c
 }
 
 function _emscripten_set_element_css_size(target, width, height) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(54, 0, 1, target, width, height);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(21, 0, 1, target, width, height);
   target >>>= 0;
   target = findEventTarget(target);
   if (!target) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
@@ -12454,7 +8459,7 @@ function _emscripten_set_element_css_size(target, width, height) {
 const EMSCRIPTEN_EVENT_FOCUS = 13;
 
 function _emscripten_set_focus_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(55, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(22, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12486,7 +8491,7 @@ var registerFullscreenChangeEventCallback = (target, userData, useCapture, callb
 };
 
 function _emscripten_set_fullscreenchange_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(56, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(23, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12524,7 +8529,7 @@ var registerGamepadEventCallback = (target, userData, useCapture, callbackfunc, 
 };
 
 function _emscripten_set_gamepadconnected_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(57, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(24, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -12535,7 +8540,7 @@ function _emscripten_set_gamepadconnected_callback_on_thread(userData, useCaptur
 const EMSCRIPTEN_EVENT_GAMEPADDISCONNECTED = 27;
 
 function _emscripten_set_gamepaddisconnected_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(58, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(25, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -12583,7 +8588,7 @@ var registerKeyEventCallback = (target, userData, useCapture, callbackfunc, even
 };
 
 function _emscripten_set_keydown_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(59, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(26, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12594,7 +8599,7 @@ function _emscripten_set_keydown_callback_on_thread(target, userData, useCapture
 const EMSCRIPTEN_EVENT_KEYPRESS = 1;
 
 function _emscripten_set_keypress_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(60, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(27, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12605,7 +8610,7 @@ function _emscripten_set_keypress_callback_on_thread(target, userData, useCaptur
 const EMSCRIPTEN_EVENT_KEYUP = 3;
 
 function _emscripten_set_keyup_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(61, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(28, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12672,7 +8677,7 @@ var registerOrientationChangeEventCallback = (target, userData, useCapture, call
 };
 
 function _emscripten_set_orientationchange_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(62, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(29, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -12715,7 +8720,7 @@ var registerPointerlockChangeEventCallback = (target, userData, useCapture, call
 };
 
 function _emscripten_set_pointerlockchange_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(63, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(30, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12776,7 +8781,7 @@ var registerUiEventCallback = (target, userData, useCapture, callbackfunc, event
 };
 
 function _emscripten_set_resize_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(64, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(31, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12816,7 +8821,7 @@ var registerVisibilityChangeEventCallback = (target, userData, useCapture, callb
 };
 
 function _emscripten_set_visibilitychange_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(65, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(32, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -12878,7 +8883,7 @@ var registerWheelEventCallback = (target, userData, useCapture, callbackfunc, ev
 };
 
 function _emscripten_set_wheel_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(66, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(33, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -12893,7 +8898,7 @@ function _emscripten_set_wheel_callback_on_thread(target, userData, useCapture, 
 }
 
 function _emscripten_set_window_title(title) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(67, 0, 1, title);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(34, 0, 1, title);
   title >>>= 0;
   return document.title = UTF8ToString(title);
 }
@@ -13308,6 +9313,10 @@ function _emscripten_start_fetch(fetch, successcb, errorcb, progresscb, readysta
   return fetch;
 }
 
+var _emscripten_unwind_to_js_event_loop = () => {
+  throw "unwind";
+};
+
 var webglPowerPreferences = [ "default", "low-power", "high-performance" ];
 
 function __emscripten_webgl_do_create_context(target, attributes) {
@@ -13402,9 +9411,6 @@ function _emscripten_webgl_make_context_current(contextHandle) {
   var success = GL.makeContextCurrent(contextHandle);
   return success ? EMSCRIPTEN_RESULT_SUCCESS : EMSCRIPTEN_RESULT_INVALID_PARAM;
 }
-
-var readI53FromI64 = ptr => (growMemViews(), HEAPU32)[((ptr) >>> 2) >>> 0] + (growMemViews(), 
-HEAP32)[(((ptr) + (4)) >>> 2) >>> 0] * 4294967296;
 
 var WebGPU = {
   Internals: {
@@ -14400,7 +10406,7 @@ var getEnvStrings = () => {
 };
 
 function _environ_get(__environ, environ_buf) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(68, 0, 1, __environ, environ_buf);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(35, 0, 1, __environ, environ_buf);
   __environ >>>= 0;
   environ_buf >>>= 0;
   var bufSize = 0;
@@ -14415,7 +10421,7 @@ function _environ_get(__environ, environ_buf) {
 }
 
 function _environ_sizes_get(penviron_count, penviron_buf_size) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(69, 0, 1, penviron_count, penviron_buf_size);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(36, 0, 1, penviron_count, penviron_buf_size);
   penviron_count >>>= 0;
   penviron_buf_size >>>= 0;
   var strings = getEnvStrings();
@@ -14428,154 +10434,9 @@ function _environ_sizes_get(penviron_count, penviron_buf_size) {
   return 0;
 }
 
-function _fd_close(fd) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(70, 0, 1, fd);
-  try {
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    FS.close(stream);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return e.errno;
-  }
-}
+const AF_INET = 2;
 
-const __WASI_FILETYPE_CHARACTER_DEVICE = 2;
-
-const __WASI_FILETYPE_DIRECTORY = 3;
-
-const __WASI_FILETYPE_REGULAR_FILE = 4;
-
-const __WASI_FILETYPE_SYMBOLIC_LINK = 7;
-
-function _fd_fdstat_get(fd, pbuf) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(71, 0, 1, fd, pbuf);
-  pbuf >>>= 0;
-  try {
-    var rightsBase = 0;
-    var rightsInheriting = 0;
-    var flags = 0;
-    {
-      var stream = SYSCALLS.getStreamFromFD(fd);
-      // All character devices are terminals (other things a Linux system would
-      // assume is a character device, like the mouse, we have special APIs for).
-      var type = stream.tty ? __WASI_FILETYPE_CHARACTER_DEVICE : FS.isDir(stream.mode) ? __WASI_FILETYPE_DIRECTORY : FS.isLink(stream.mode) ? __WASI_FILETYPE_SYMBOLIC_LINK : __WASI_FILETYPE_REGULAR_FILE;
-    }
-    (growMemViews(), HEAP8)[pbuf >>> 0] = type;
-    (growMemViews(), HEAP16)[(((pbuf) + (2)) >>> 1) >>> 0] = flags;
-    (growMemViews(), HEAP64)[(((pbuf) + (8)) >>> 3) >>> 0] = BigInt(rightsBase);
-    (growMemViews(), HEAP64)[(((pbuf) + (16)) >>> 3) >>> 0] = BigInt(rightsInheriting);
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return e.errno;
-  }
-}
-
-const EWOULDBLOCK = 6;
-
-/** @param {number=} offset */ var doReadv = (stream, iov, iovcnt, offset) => {
-  var ret = 0;
-  for (var i = 0; i < iovcnt; i++) {
-    var ptr = (growMemViews(), HEAPU32)[((iov) >>> 2) >>> 0];
-    var len = (growMemViews(), HEAPU32)[(((iov) + (4)) >>> 2) >>> 0];
-    iov += 8;
-    try {
-      var curr = FS.read(stream, (growMemViews(), HEAP8), ptr, len, offset);
-    } catch (e) {
-      // On a non-blocking stream a subsequent read may would-block after we
-      // already gathered data. POSIX readv is a single gather-read: return
-      // what we have rather than failing the whole call.
-      if (ret > 0 && e instanceof FS.ErrnoError && (e.errno == EAGAIN || e.errno == EWOULDBLOCK)) {
-        break;
-      }
-      throw e;
-    }
-    if (curr < 0) return -1;
-    ret += curr;
-    if (curr < len) break;
-    // nothing more to read
-    if (typeof offset !== "undefined") {
-      offset += curr;
-    }
-  }
-  return ret;
-};
-
-function _fd_read(fd, iov, iovcnt, pnum) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(72, 0, 1, fd, iov, iovcnt, pnum);
-  iov >>>= 0;
-  iovcnt >>>= 0;
-  pnum >>>= 0;
-  try {
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    var num = doReadv(stream, iov, iovcnt);
-    (growMemViews(), HEAPU32)[((pnum) >>> 2) >>> 0] = num;
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return e.errno;
-  }
-}
-
-function _fd_seek(fd, offset, whence, newOffset) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(73, 0, 1, fd, offset, whence, newOffset);
-  offset = bigintToI53Checked(offset);
-  newOffset >>>= 0;
-  try {
-    if (isNaN(offset)) return EFBIG;
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    FS.llseek(stream, offset, whence);
-    (growMemViews(), HEAP64)[((newOffset) >>> 3) >>> 0] = BigInt(stream.position);
-    if (stream.getdents && !offset && whence === SEEK_SET) stream.getdents = null;
-    // reset readdir state
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return e.errno;
-  }
-}
-
-/** @param {number=} offset */ var doWritev = (stream, iov, iovcnt, offset) => {
-  // Gather all iovecs into one contiguous buffer and issue a single
-  // FS.write, matching POSIX writev's single gather-write semantics (as
-  // __syscall_sendmsg already does). Per-iovec writes fragment a stream
-  // socket send into multiple segments, breaking stream byte semantics.
-  if (iovcnt == 1) {
-    // Single iovec: write directly from HEAP8, no gather buffer needed.
-    return FS.write(stream, (growMemViews(), HEAP8), (growMemViews(), HEAPU32)[((iov) >>> 2) >>> 0], (growMemViews(), 
-    HEAPU32)[(((iov) + (4)) >>> 2) >>> 0], offset);
-  }
-  var total = 0;
-  for (var i = 0, p = iov; i < iovcnt; i++, p += 8) {
-    total += (growMemViews(), HEAPU32)[(((p) + (4)) >>> 2) >>> 0];
-  }
-  var view = new Uint8Array(total);
-  var voff = 0;
-  for (var i = 0; i < iovcnt; i++, iov += 8) {
-    var ptr = (growMemViews(), HEAPU32)[((iov) >>> 2) >>> 0];
-    var len = (growMemViews(), HEAPU32)[(((iov) + (4)) >>> 2) >>> 0];
-    view.set((growMemViews(), HEAPU8).subarray(ptr >>> 0, ptr + len >>> 0), voff);
-    voff += len;
-  }
-  return FS.write(stream, view, 0, total, offset);
-};
-
-function _fd_write(fd, iov, iovcnt, pnum) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(74, 0, 1, fd, iov, iovcnt, pnum);
-  iov >>>= 0;
-  iovcnt >>>= 0;
-  pnum >>>= 0;
-  try {
-    var stream = SYSCALLS.getStreamFromFD(fd);
-    var num = doWritev(stream, iov, iovcnt);
-    (growMemViews(), HEAPU32)[((pnum) >>> 2) >>> 0] = num;
-    return 0;
-  } catch (e) {
-    if (typeof FS === "undefined" || !(e.name === "ErrnoError")) throw e;
-    return e.errno;
-  }
-}
+const AF_INET6 = 10;
 
 const AF_UNSPEC = 0;
 
@@ -14593,6 +10454,101 @@ const AI_PASSIVE = 1;
 
 const AI_V4MAPPED = 8;
 
+var inetPton4 = str => {
+  var b = str.split(".");
+  for (var i = 0; i < 4; i++) {
+    var tmp = Number(b[i]);
+    if (isNaN(tmp)) return null;
+    b[i] = tmp;
+  }
+  return (b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0;
+};
+
+var inetPton6 = str => {
+  var words;
+  var w, offset, z, i;
+  /* http://home.deds.nl/~aeron/regex/ */ var valid6regx = /^((?=.*::)(?!.*::.+::)(::)?([\dA-F]{1,4}:(:|\b)|){5}|([\dA-F]{1,4}:){6})((([\dA-F]{1,4}((?!\3)::|:\b|$))|(?!\2\3)){2}|(((2[0-4]|1\d|[1-9])?\d|25[0-5])\.?\b){4})$/i;
+  var parts = [];
+  if (!valid6regx.test(str)) {
+    return null;
+  }
+  if (str === "::") {
+    return [ 0, 0, 0, 0, 0, 0, 0, 0 ];
+  }
+  // Z placeholder to keep track of zeros when splitting the string on ':'
+  if (str.startsWith("::")) {
+    str = str.replace("::", "Z:");
+  } else {
+    str = str.replace("::", ":Z:");
+  }
+  if (str.indexOf(".") > 0) {
+    // parse IPv4 embedded address
+    str = str.replace(new RegExp("[.]", "g"), ":");
+    words = str.split(":");
+    words[words.length - 4] = Number(words[words.length - 4]) + Number(words[words.length - 3]) * 256;
+    words[words.length - 3] = Number(words[words.length - 2]) + Number(words[words.length - 1]) * 256;
+    words = words.slice(0, words.length - 2);
+  } else {
+    words = str.split(":");
+  }
+  offset = 0;
+  z = 0;
+  for (w = 0; w < words.length; w++) {
+    if (typeof words[w] === "string") {
+      if (words[w] === "Z") {
+        // compressed zeros - write appropriate number of zero words
+        for (z = 0; z < (8 - words.length + 1); z++) {
+          parts[w + z] = 0;
+        }
+        offset = z - 1;
+      } else {
+        // parse hex field to 16-bit value and write it in network byte-order
+        parts[w + offset] = _htons(parseInt(words[w], 16));
+      }
+    } else {
+      // parsed IPv4 words
+      parts[w + offset] = words[w];
+    }
+  }
+  return [ (parts[1] << 16) | parts[0], (parts[3] << 16) | parts[2], (parts[5] << 16) | parts[4], (parts[7] << 16) | parts[6] ];
+};
+
+var DNS = {
+  address_map: {
+    id: 1,
+    addrs: {},
+    names: {}
+  },
+  lookup_name(name) {
+    // If the name is already a valid ipv4 / ipv6 address, don't generate a fake one.
+    var res = inetPton4(name);
+    if (res !== null) {
+      return name;
+    }
+    res = inetPton6(name);
+    if (res !== null) {
+      return name;
+    }
+    // See if this name is already mapped.
+    var addr;
+    if (DNS.address_map.addrs[name]) {
+      addr = DNS.address_map.addrs[name];
+    } else {
+      var id = DNS.address_map.id++;
+      addr = "172.29." + (id & 255) + "." + (id & 65280);
+      DNS.address_map.names[addr] = name;
+      DNS.address_map.addrs[name] = addr;
+    }
+    return addr;
+  },
+  lookup_addr(addr) {
+    if (DNS.address_map.names[addr]) {
+      return DNS.address_map.names[addr];
+    }
+    return null;
+  }
+};
+
 const EAI_BADFLAGS = -1;
 
 const EAI_FAMILY = -6;
@@ -14605,10 +10561,145 @@ const EAI_SOCKTYPE = -7;
 
 const INADDR_LOOPBACK = 2130706433;
 
+const IPPROTO_TCP = 6;
+
 const IPPROTO_UDP = 17;
 
+const SOCK_DGRAM = 2;
+
+const SOCK_STREAM = 1;
+
+var inetNtop4 = addr => (addr & 255) + "." + ((addr >> 8) & 255) + "." + ((addr >> 16) & 255) + "." + ((addr >> 24) & 255);
+
+var inetNtop6 = ints => {
+  //  ref:  http://www.ietf.org/rfc/rfc2373.txt - section 2.5.4
+  //  Format for IPv4 compatible and mapped  128-bit IPv6 Addresses
+  //  128-bits are split into eight 16-bit words
+  //  stored in network byte order (big-endian)
+  //  |                80 bits               | 16 |      32 bits        |
+  //  +-----------------------------------------------------------------+
+  //  |               10 bytes               |  2 |      4 bytes        |
+  //  +--------------------------------------+--------------------------+
+  //  +               5 words                |  1 |      2 words        |
+  //  +--------------------------------------+--------------------------+
+  //  |0000..............................0000|0000|    IPv4 ADDRESS     | (compatible)
+  //  +--------------------------------------+----+---------------------+
+  //  |0000..............................0000|FFFF|    IPv4 ADDRESS     | (mapped)
+  //  +--------------------------------------+----+---------------------+
+  var str = "";
+  var word = 0;
+  var longest = 0;
+  var lastzero = 0;
+  var zstart = 0;
+  var len = 0;
+  var i = 0;
+  var parts = [ ints[0] & 65535, (ints[0] >> 16), ints[1] & 65535, (ints[1] >> 16), ints[2] & 65535, (ints[2] >> 16), ints[3] & 65535, (ints[3] >> 16) ];
+  // Handle IPv4-compatible, IPv4-mapped, loopback and any/unspecified addresses
+  var hasipv4 = true;
+  var v4part = "";
+  // check if the 10 high-order bytes are all zeros (first 5 words)
+  for (i = 0; i < 5; i++) {
+    if (parts[i]) {
+      hasipv4 = false;
+      break;
+    }
+  }
+  if (hasipv4) {
+    // low-order 32-bits store an IPv4 address (bytes 13 to 16) (last 2 words)
+    v4part = inetNtop4(parts[6] | (parts[7] << 16));
+    // IPv4-mapped IPv6 address if 16-bit value (bytes 11 and 12) == 0xFFFF (6th word)
+    if (parts[5] === -1) {
+      str = "::ffff:";
+      str += v4part;
+      return str;
+    }
+    // IPv4-compatible IPv6 address if 16-bit value (bytes 11 and 12) == 0x0000 (6th word)
+    if (!parts[5]) {
+      str = "::";
+      // special case IPv6 addresses
+      if (v4part === "0.0.0.0") v4part = "";
+      // any/unspecified address
+      if (v4part === "0.0.0.1") v4part = "1";
+      // loopback address
+      str += v4part;
+      return str;
+    }
+  }
+  // Handle all other IPv6 addresses
+  // first run to find the longest contiguous zero words
+  for (word = 0; word < 8; word++) {
+    if (!parts[word]) {
+      if (word - lastzero > 1) {
+        len = 0;
+      }
+      lastzero = word;
+      len++;
+    }
+    if (len > longest) {
+      longest = len;
+      zstart = word - longest + 1;
+    }
+  }
+  for (word = 0; word < 8; word++) {
+    if (longest > 1) {
+      // compress contiguous zeros - to produce '::'
+      if (!parts[word] && word >= zstart && word < (zstart + longest)) {
+        if (word === zstart) {
+          str += ":";
+          if (!zstart) str += ":";
+        }
+        continue;
+      }
+    }
+    // converts 16-bit words from big-endian to little-endian before converting to hex string
+    str += Number(_ntohs(parts[word] & 65535)).toString(16);
+    str += word < 7 ? ":" : "";
+  }
+  return str;
+};
+
+const EAFNOSUPPORT = 5;
+
+var zeroMemory = (ptr, size) => (growMemViews(), HEAPU8).fill(0, ptr, ptr + size);
+
+/** @param {number=} addrlen */ var writeSockaddr = (sa, family, addr, port, addrlen) => {
+  switch (family) {
+   case AF_INET:
+    // The address may still be an unresolved hostname (e.g. a peer name
+    // recorded at connect time); map it to its fake IP here so callers can
+    // pass names and IPs alike. Real sockets only ever see numeric addresses.
+    addr = inetPton4(DNS.lookup_name(addr));
+    zeroMemory(sa, 16);
+    if (addrlen) {
+      (growMemViews(), HEAP32)[((addrlen) >>> 2) >>> 0] = 16;
+    }
+    (growMemViews(), HEAP16)[((sa) >>> 1) >>> 0] = family;
+    (growMemViews(), HEAP32)[(((sa) + (4)) >>> 2) >>> 0] = addr;
+    (growMemViews(), HEAP16)[(((sa) + (2)) >>> 1) >>> 0] = _htons(port);
+    break;
+
+   case AF_INET6:
+    addr = inetPton6(DNS.lookup_name(addr));
+    zeroMemory(sa, 28);
+    if (addrlen) {
+      (growMemViews(), HEAP32)[((addrlen) >>> 2) >>> 0] = 28;
+    }
+    (growMemViews(), HEAP32)[((sa) >>> 2) >>> 0] = family;
+    (growMemViews(), HEAP32)[(((sa) + (8)) >>> 2) >>> 0] = addr[0];
+    (growMemViews(), HEAP32)[(((sa) + (12)) >>> 2) >>> 0] = addr[1];
+    (growMemViews(), HEAP32)[(((sa) + (16)) >>> 2) >>> 0] = addr[2];
+    (growMemViews(), HEAP32)[(((sa) + (20)) >>> 2) >>> 0] = addr[3];
+    (growMemViews(), HEAP16)[(((sa) + (2)) >>> 1) >>> 0] = _htons(port);
+    break;
+
+   default:
+    return EAFNOSUPPORT;
+  }
+  return 0;
+};
+
 function _getaddrinfo(node, service, hint, out) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(75, 0, 1, node, service, hint, out);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(37, 0, 1, node, service, hint, out);
   node >>>= 0;
   service >>>= 0;
   hint >>>= 0;
@@ -14764,8 +10855,48 @@ const NI_NAMEREQD = 8;
 
 const NI_NUMERICHOST = 1;
 
+var readSockaddr = (sa, salen) => {
+  // family / port offsets are common to both sockaddr_in and sockaddr_in6
+  var family = (growMemViews(), HEAP16)[((sa) >>> 1) >>> 0];
+  var port = _ntohs((growMemViews(), HEAPU16)[(((sa) + (2)) >>> 1) >>> 0]);
+  var addr;
+  switch (family) {
+   case AF_INET:
+    if (salen !== 16) {
+      return {
+        errno: EINVAL
+      };
+    }
+    addr = (growMemViews(), HEAP32)[(((sa) + (4)) >>> 2) >>> 0];
+    addr = inetNtop4(addr);
+    break;
+
+   case AF_INET6:
+    if (salen !== 28) {
+      return {
+        errno: EINVAL
+      };
+    }
+    addr = [ (growMemViews(), HEAP32)[(((sa) + (8)) >>> 2) >>> 0], (growMemViews(), 
+    HEAP32)[(((sa) + (12)) >>> 2) >>> 0], (growMemViews(), HEAP32)[(((sa) + (16)) >>> 2) >>> 0], (growMemViews(), 
+    HEAP32)[(((sa) + (20)) >>> 2) >>> 0] ];
+    addr = inetNtop6(addr);
+    break;
+
+   default:
+    return {
+      errno: EAFNOSUPPORT
+    };
+  }
+  return {
+    family,
+    addr,
+    port
+  };
+};
+
 function _getnameinfo(sa, salen, node, nodelen, serv, servlen, flags) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(76, 0, 1, sa, salen, node, nodelen, serv, servlen, flags);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(38, 0, 1, sa, salen, node, nodelen, serv, servlen, flags);
   sa >>>= 0;
   node >>>= 0;
   serv >>>= 0;
@@ -14810,6 +10941,27 @@ function _getnameinfo(sa, salen, node, nodelen, serv, servlen, flags) {
   }
   return write(null);
 }
+
+const ENOTSUP = 138;
+
+var initRandomFill = () => {
+  // This block is not needed on v19+ since crypto.getRandomValues is builtin
+  if (ENVIRONMENT_IS_NODE) {
+    var nodeCrypto = require("node:crypto");
+    return view => (nodeCrypto.randomFillSync(view), 0);
+  }
+  // Audio worklets don't support crypto.getRandomValues
+  if (ENVIRONMENT_IS_AUDIO_WORKLET) {
+    //!globalThis.crypto) {
+    return () => ENOTSUP;
+  }
+  // like with most Web APIs, we can't use Web Crypto API directly on shared memory,
+  // so we need to create an intermediate buffer and copy it to the destination
+  return view => (view.set(crypto.getRandomValues(new Uint8Array(view.byteLength))), 
+  0);
+};
+
+var randomFill = view => (randomFill = initRandomFill())(view);
 
 function _random_get(buffer, size) {
   buffer >>>= 0;
@@ -15709,17 +11861,9 @@ function ptrToString(ptr) {
   }
 }
 
-var FS_createPath = (...args) => FS.createPath(...args);
-
-var FS_unlink = (...args) => FS.unlink(...args);
-
-var FS_createLazyFile = (...args) => FS.createLazyFile(...args);
-
-var FS_createDevice = (...args) => FS.createDevice(...args);
+var FS_createPath = FS.createPath;
 
 var _exit = exitJS;
-
-var syscallGetVarargP = syscallGetVarargI;
 
 var findCanvasEventTarget = findEventTarget;
 
@@ -15953,14 +12097,6 @@ var _glViewport = _emscripten_glViewport;
 
 PThread.init();
 
-FS.createPreloadedFile = FS_createPreloadedFile;
-
-FS.preloadFile = FS_preloadFile;
-
-if (!ENVIRONMENT_IS_PTHREAD) {
-  FS.staticInit();
-}
-
 Fetch.init();
 
 Module["requestAnimationFrame"] = MainLoop.requestAnimationFrame;
@@ -16028,15 +12164,9 @@ Module["FS_unlink"] = FS_unlink;
 
 Module["FS_createPath"] = FS_createPath;
 
-Module["FS_createDevice"] = FS_createDevice;
-
 Module["FS"] = FS;
 
 Module["FS_createDataFile"] = FS_createDataFile;
-
-Module["FS_createLazyFile"] = FS_createLazyFile;
-
-Module["IDBFS"] = IDBFS;
 
 // End runtime exports
 // Begin JS library exports
@@ -16046,10 +12176,12 @@ Module["IDBFS"] = IDBFS;
 // either synchronously or asynchronously from other threads in postMessage()d
 // or internally queued events. This way a pthread in a Worker can synchronously
 // access e.g. the DOM on the main thread.
-var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, ___syscall_accept4, ___syscall_bind, ___syscall_chdir, ___syscall_connect, ___syscall_dup3, ___syscall_fcntl64, ___syscall_fstat64, ___syscall_getcwd, ___syscall_getdents64, ___syscall_getpeername, ___syscall_getsockname, ___syscall_getsockopt, ___syscall_ioctl, ___syscall_listen, ___syscall_lstat64, ___syscall_mkdirat, ___syscall_newfstatat, ___syscall_openat, ___syscall_pipe2, ___syscall_poll, ___syscall_poll_nonblocking, ___syscall_readlinkat, ___syscall_recvfrom, ___syscall_renameat, ___syscall_rmdir, ___syscall_sendto, ___syscall_setsockopt, ___syscall_shutdown, ___syscall_socket, ___syscall_stat64, ___syscall_unlinkat, __mmap_js, __munmap_js, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data_from_FILE, _emscripten_get_screen_size, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _environ_get, _environ_sizes_get, _fd_close, _fd_fdstat_get, _fd_read, _fd_seek, _fd_write, _getaddrinfo, _getnameinfo ];
+var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data, _emscripten_get_screen_size, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _environ_get, _environ_sizes_get, _getaddrinfo, _getnameinfo ];
 
 var ASM_CONSTS = {
-  16205116: $0 => {
+  16303212: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
+  16303289: () => Module["limeOPFS"] ? 1 : 0,
+  16303328: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -16057,7 +12189,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  16205331: () => {
+  16303543: () => {
     if (typeof (Module["SDL3"]) === "undefined") {
       Module["SDL3"] = {};
     }
@@ -16073,7 +12205,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16205645: ($0, $1, $2, $3) => {
+  16303857: ($0, $1, $2, $3) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -16104,7 +12236,7 @@ var ASM_CONSTS = {
     SDL3.ctx.putImageData(SDL3.image, 0, 0);
     return true;
   },
-  16206394: () => {
+  16304606: () => {
     var SDL3 = Module["SDL3"];
     SDL3["mouse_x"] = 0;
     SDL3["mouse_y"] = 0;
@@ -16130,7 +12262,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  16207082: ($0, $1, $2, $3, $4) => {
+  16305294: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -16151,20 +12283,20 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  16207740: $0 => {
+  16305952: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  16207823: () => {
+  16306035: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  16207892: () => Module["SDL3"]["mouse_x"],
-  16207930: () => Module["SDL3"]["mouse_y"],
-  16207968: $0 => Module["SDL3"]["mouse_buttons"][$0],
-  16208016: $0 => {
+  16306104: () => Module["SDL3"]["mouse_x"],
+  16306142: () => Module["SDL3"]["mouse_y"],
+  16306180: $0 => Module["SDL3"]["mouse_buttons"][$0],
+  16306228: $0 => {
     var data = $0;
     if (document.sdlEventHandlerLockKeysCheck) {
       document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
@@ -16176,10 +12308,10 @@ var ASM_CONSTS = {
     };
     document.addEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16208570: () => {
+  16306782: () => {
     document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16208654: $0 => {
+  16306866: $0 => {
     var target = document;
     if (target) {
       target.sdlEventHandlerMouseButtonUpGlobal = function(event) {
@@ -16193,7 +12325,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
     }
   },
-  16209015: $0 => {
+  16307227: $0 => {
     var SDL3 = Module["SDL3"];
     if (SDL3.makePointerEventCStruct === undefined) {
       SDL3.makePointerEventCStruct = function(left, top, event) {
@@ -16231,7 +12363,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16210007: $0 => {
+  16308219: $0 => {
     var id = UTF8ToString($0);
     try {
       var canvas = document.querySelector(id);
@@ -16241,23 +12373,23 @@ var ASM_CONSTS = {
     } catch (e) {}
     return false;
   },
-  16210173: () => document.hasFocus(),
-  16210205: () => {
+  16308385: () => document.hasFocus(),
+  16308417: () => {
     var target = document;
     if (target) {
       target.removeEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
       target.sdlEventHandlerMouseButtonUpGlobal = undefined;
     }
   },
-  16210387: () => document.body.clientWidth,
-  16210425: () => document.body.clientHeight,
-  16210464: () => window.innerWidth,
-  16210494: () => window.innerHeight,
-  16210525: () => window.outerWidth,
-  16210555: () => window.outerHeight,
-  16210586: () => window.pageXOffset,
-  16210617: () => window.pageYOffset,
-  16210648: ($0, $1) => {
+  16308599: () => document.body.clientWidth,
+  16308637: () => document.body.clientHeight,
+  16308676: () => window.innerWidth,
+  16308706: () => window.innerHeight,
+  16308737: () => window.outerWidth,
+  16308767: () => window.outerHeight,
+  16308798: () => window.pageXOffset,
+  16308829: () => window.pageYOffset,
+  16308860: ($0, $1) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -16295,7 +12427,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerPointerGeneric);
     }
   },
-  16212036: ($0, $1, $2) => {
+  16310248: ($0, $1, $2) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var data = $0;
@@ -16375,7 +12507,7 @@ var ASM_CONSTS = {
       target.addEventListener("dragleave", SDL3.eventHandlerDropDragend);
     }
   },
-  16214403: $0 => {
+  16312615: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -16403,7 +12535,7 @@ var ASM_CONSTS = {
       SDL3.eventHandlerDropDragend = undefined;
     }
   },
-  16215233: $0 => {
+  16313445: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       target.removeEventListener("pointerenter", target.sdlEventHandlerPointerEnter);
@@ -16418,7 +12550,7 @@ var ASM_CONSTS = {
       target.sdlEventHandlerPointerGeneric = undefined;
     }
   },
-  16215967: () => {
+  16314179: () => {
     if (!window.matchMedia) {
       return -1;
     }
@@ -16430,7 +12562,7 @@ var ASM_CONSTS = {
     }
     return -1;
   },
-  16216176: () => {
+  16314388: () => {
     if (typeof (Module["SDL3"]) !== "undefined") {
       var SDL3 = Module["SDL3"];
       SDL3.themeChangedMatchMedia.removeEventListener("change", SDL3.eventHandlerThemeChanged);
@@ -16438,14 +12570,14 @@ var ASM_CONSTS = {
       SDL3.eventHandlerThemeChanged = undefined;
     }
   },
-  16216429: () => window.innerWidth,
-  16216459: () => window.innerHeight,
-  16216490: $0 => {
+  16314641: () => window.innerWidth,
+  16314671: () => window.innerHeight,
+  16314702: $0 => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {
       _requestFullscreenThroughSDL($0);
     };
   },
-  16216599: ($0, $1) => {
+  16314811: ($0, $1) => {
     var ptr = Number($0);
     var len = Number($1);
     var pngData = (growMemViews(), HEAPU8).buffer instanceof ArrayBuffer ? (growMemViews(), 
@@ -16466,12 +12598,12 @@ var ASM_CONSTS = {
     }
     link.href = url;
   },
-  16217142: () => {
+  16315354: () => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {};
   },
-  16217216: () => window.innerWidth,
-  16217246: () => window.innerHeight,
-  16217277: $0 => {
+  16315428: () => window.innerWidth,
+  16315458: () => window.innerHeight,
+  16315489: $0 => {
     var canvas = document.querySelector(UTF8ToString($0));
     canvas.SDL3_original_position = canvas.style.position;
     canvas.SDL3_original_top = canvas.style.top;
@@ -16492,7 +12624,7 @@ var ASM_CONSTS = {
     canvas.style.top = "0";
     canvas.style.left = "0";
   },
-  16217975: () => {
+  16316187: () => {
     var div = document.getElementById("SDL3_fill_document_background_elements");
     if (div) {
       if (div.SDL3_canvas_nextsib) {
@@ -16509,7 +12641,7 @@ var ASM_CONSTS = {
       div.remove();
     }
   },
-  16218534: () => {
+  16316746: () => {
     if (window.matchMedia) {
       var SDL3 = Module["SDL3"];
       SDL3.eventHandlerThemeChanged = function(event) {
@@ -16519,7 +12651,7 @@ var ASM_CONSTS = {
       SDL3.themeChangedMatchMedia.addEventListener("change", SDL3.eventHandlerThemeChanged);
     }
   },
-  16218856: ($0, $1, $2, $3, $4) => {
+  16317068: ($0, $1, $2, $3, $4) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     var background = UTF8ToString($2);
@@ -16539,7 +12671,7 @@ var ASM_CONSTS = {
     dialog.append(p);
     dialog.showModal();
   },
-  16219397: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  16317609: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var dialog_id = UTF8ToString($0);
     var text = UTF8ToString($1);
     var responseId = $2;
@@ -16580,7 +12712,7 @@ var ASM_CONSTS = {
     dialog.append(button);
     return true;
   },
-  16220406: $0 => {
+  16318618: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -16588,7 +12720,7 @@ var ASM_CONSTS = {
     }
     return dialog.open;
   },
-  16220544: $0 => {
+  16318756: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -16600,27 +12732,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16220726: ($0, $1) => {
+  16318938: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   },
-  16220783: ($0, $1) => {
+  16318995: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
   },
-  16220917: ($0, $1) => {
+  16319129: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     alert(title ? title + "\n\n" + message : message);
   },
-  16221034: $0 => {
+  16319246: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"] || !gamepad["vibrationActuator"]["effects"] || !gamepad["vibrationActuator"]["effects"]["includes"]("trigger-rumble")) {
       return false;
     }
     return true;
   },
-  16221280: $0 => {
+  16319492: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -16636,7 +12768,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16221745: $0 => {
+  16319957: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -16652,14 +12784,14 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16222217: $0 => {
+  16320429: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
     }
     return gamepad["id"]["toLowerCase"]()["indexOf"]("xinput") >= 0;
   },
-  16222360: () => {
+  16320572: () => {
     const os = ([ "Android", "Linux", "iPhone", "Macintosh", "Windows" ]);
     const ua = navigator["userAgent"];
     for (let i = 0; i < os.length; i++) {
@@ -16669,7 +12801,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16222570: ($0, $1, $2) => {
+  16320782: ($0, $1, $2) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       stringToUTF8("\0", $1, $2);
@@ -16691,14 +12823,14 @@ var ASM_CONSTS = {
     }
     stringToUTF8(output.trim(), $1, $2);
   },
-  16223248: $0 => {
+  16321460: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"]) {
       return false;
     }
     return true;
   },
-  16223376: ($0, $1, $2, $3, $4) => {
+  16321588: ($0, $1, $2, $3, $4) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return false;
@@ -16713,14 +12845,14 @@ var ASM_CONSTS = {
     });
     return true;
   },
-  16223689: $0 => {
+  16321901: $0 => {
     window.open(UTF8ToString($0), "_blank");
   },
-  16223729: () => {
+  16321941: () => {
     debugger;
   },
-  16223743: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
-  16223800: ($0, $1, $2, $3, $4) => {
+  16321955: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
+  16322012: ($0, $1, $2, $3, $4) => {
     var SDL3 = Module["SDL3"];
     var callback = $0;
     var userdata = $1;
@@ -16800,7 +12932,7 @@ var ASM_CONSTS = {
           var uint8_array = new Uint8Array(file_buffers[i]);
           FS.mkdir(fs_dialogdir);
           var stream = FS.open(fs_filepath, "w");
-          FS.write(stream, uint8_array, 0, uint8_array.length, 0);
+          FS.write(stream, uint8_array, 0, uint8_array.length, 0, true);
           FS.close(stream);
           (growMemViews(), HEAP32)[(c_fs_filepath_arr >> 2) + i >>> 0] = c_fs_filepath;
         }
@@ -16826,7 +12958,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  16226756: ($0, $1) => {
+  16324974: ($0, $1) => {
     var buf = $0;
     var buflen = $1;
     var list = undefined;
@@ -16860,7 +12992,7 @@ var ASM_CONSTS = {
       setValue(buf + i, str.charCodeAt(i), "i8");
     }
   },
-  16227464: ($0, $1, $2, $3, $4, $5) => {
+  16325682: ($0, $1, $2, $3, $4, $5) => {
     if (typeof window === "undefined" || (window.AudioContext || window.webkitAudioContext) === undefined) {
       return 0;
     }
@@ -16935,7 +13067,7 @@ var ASM_CONSTS = {
     window.miniaudio.referenceCount += 1;
     return 1;
   },
-  16229744: () => {
+  16327962: () => {
     if (typeof (window.miniaudio) !== "undefined") {
       window.miniaudio.referenceCount -= 1;
       if (window.miniaudio.referenceCount === 0) {
@@ -16946,7 +13078,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  16230048: () => {
+  16328266: () => {
     try {
       var temp = new (window.AudioContext || window.webkitAudioContext);
       var sampleRate = temp.sampleRate;
@@ -16956,27 +13088,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16230219: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
-  16230323: $0 => {
+  16328437: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
+  16328541: $0 => {
     try {
       return _ma_webaudio_create_audio_context_emscripten($0);
     } catch (error) {
       return 0;
     }
   },
-  16230420: $0 => emscriptenGetAudioObject($0).sampleRate,
-  16230472: ($0, $1) => window.miniaudio.track_device({
+  16328638: $0 => emscriptenGetAudioObject($0).sampleRate,
+  16328690: ($0, $1) => window.miniaudio.track_device({
     webaudio: emscriptenGetAudioObject($0),
     state: 1,
     pDevice: $1
   }),
-  16230581: $0 => {
+  16328799: $0 => {
     var audioContext = emscriptenGetAudioObject($0);
     Promise.resolve().then(function() {
       return audioContext.close();
     }).catch(function() {});
   },
-  16230724: ($0, $1, $2, $3) => {
+  16328942: ($0, $1, $2, $3) => {
     try {
       _ma_webaudio_create_worklet_processor_emscripten($0, $1, $2, $3);
       return 1;
@@ -16984,14 +13116,14 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16230840: ($0, $1, $2, $3, $4) => {
+  16329058: ($0, $1, $2, $3, $4) => {
     try {
       return _ma_webaudio_create_worklet_node_emscripten($0, $1, $2, $3, $4);
     } catch (error) {
       return 0;
     }
   },
-  16230952: ($0, $1, $2, $3, $4) => {
+  16329170: ($0, $1, $2, $3, $4) => {
     var getMediaResult = 0;
     var device = window.miniaudio.get_device_by_index($3);
     var audioWorklet = emscriptenGetAudioObject($0);
@@ -17057,7 +13189,7 @@ var ASM_CONSTS = {
     }
     return getMediaResult;
   },
-  16232800: ($0, $1) => {
+  16331018: ($0, $1) => {
     var audioWorklet = emscriptenGetAudioObject($0);
     var audioContext = emscriptenGetAudioObject($1);
     try {
@@ -17067,7 +13199,7 @@ var ASM_CONSTS = {
       return -1;
     }
   },
-  16232997: $0 => {
+  16331215: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.closed = true;
     device.pDevice = undefined;
@@ -17087,25 +13219,73 @@ var ASM_CONSTS = {
       device.stream = undefined;
     }
   },
-  16233489: $0 => {
+  16331707: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.close().catch(function() {});
     device.webaudio = undefined;
   },
-  16233623: $0 => {
+  16331841: $0 => {
     window.miniaudio.untrack_device_by_index($0);
   },
-  16233673: $0 => {
+  16331891: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.resume();
     device.state = window.miniaudio.device_status.started;
   },
-  16233813: $0 => {
+  16332031: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.suspend();
     device.state = window.miniaudio.device_status.stopped;
   }
 };
+
+function shadow_web_touch_detected() {
+  var state = Module.shadowTouchState;
+  if (!state) {
+    var device = navigator.maxTouchPoints > 0 || "ontouchstart" in window || !!(window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches);
+    state = Module.shadowTouchState = {
+      device,
+      seen: false
+    };
+    window.addEventListener("touchstart", function() {
+      state.seen = true;
+    }, {
+      passive: true,
+      capture: true
+    });
+    window.addEventListener("pointerdown", function(event) {
+      if (event.pointerType === "touch") state.seen = true;
+    }, {
+      passive: true,
+      capture: true
+    });
+  }
+  return (state.device || state.seen) ? 1 : 0;
+}
+
+function se_fetch_sync(url, data) {
+  var request = new XMLHttpRequest;
+  request.open("GET", UTF8ToString(url), false);
+  request.overrideMimeType("text/plain; charset=x-user-defined");
+  try {
+    request.send(null);
+  } catch (e) {
+    return -1;
+  }
+  if (request.status != 200) return -1;
+  var text = request.responseText;
+  var pointer = _malloc(text.length + 1);
+  for (var i = 0; i < text.length; i++) (growMemViews(), HEAPU8)[pointer + i >>> 0] = text.charCodeAt(i) & 255;
+  (growMemViews(), HEAPU32)[data >>> 2] = pointer;
+  return text.length;
+}
+
+function hx_emscripten_exe_path() {
+  if (typeof process != "object" || typeof process.versions != "object" || typeof process.versions.node != "string" || typeof require != "function") return 0;
+  var file = typeof __filename == "string" ? __filename : process.argv[1];
+  if (!file) return 0;
+  return stringToNewUTF8(require("path").resolve(file));
+}
 
 function hxemvideo_create() {
   var videos = Module.hxemvideoVideos || (Module.hxemvideoVideos = [ null ]);
@@ -17121,36 +13301,18 @@ function hxemvideo_create() {
     context: null,
     started: false,
     stopped: false,
+    stopping: false,
     copying: false,
     ready: null,
     spare: null
   };
-  var push = function(code) {
-    entry.events.push(code);
-  };
-  video.addEventListener("loadstart", function() {
-    push(1);
-  });
-  video.addEventListener("playing", function() {
-    push(2);
-  });
-  video.addEventListener("pause", function() {
-    if (!video.ended && !entry.stopping) push(4);
-  });
-  video.addEventListener("ended", function() {
-    push(5);
-  });
-  video.addEventListener("error", function() {
-    push(6);
-  });
-  video.addEventListener("durationchange", function() {
-    push(7);
-  });
-  video.addEventListener("timeupdate", function() {
-    push(8);
-  });
-  video.addEventListener("loadedmetadata", function() {
-    push(9);
+  var names = [ "abort", "canplay", "canplaythrough", "durationchange", "emptied", "ended", "error", "loadeddata", "loadedmetadata", "loadstart", "pause", "play", "playing", "progress", "ratechange", "resize", "seeked", "seeking", "stalled", "suspend", "timeupdate", "volumechange", "waiting" ];
+  names.forEach(function(name, index) {
+    var code = index + 1;
+    video.addEventListener(name, function() {
+      if (name == "pause" && (video.ended || entry.stopping)) return;
+      entry.events.push(code);
+    });
   });
   if (video.requestVideoFrameCallback) {
     var onFrame = function() {
@@ -17159,42 +13321,277 @@ function hxemvideo_create() {
     };
     video.requestVideoFrameCallback(onFrame);
   }
+  entry.string = function(value, buffer, size) {
+    if (value == null) return -1;
+    if (buffer && size > 0) stringToUTF8(value, buffer, size);
+    return lengthBytesUTF8(value);
+  };
+  entry.start = function() {
+    var promise = video.play();
+    if (promise) promise.catch(function(error) {
+      if (error.name != "AbortError") entry.events.push(25);
+    });
+  };
+  for (var i = 1; i < videos.length; i++) {
+    if (!videos[i]) {
+      videos[i] = entry;
+      return i;
+    }
+  }
   videos.push(entry);
   return videos.length - 1;
 }
 
-function hxemvideo_set_source(id, url, path, data, length) {
+function hxemvideo_dispose(id) {
+  var entry = Module.hxemvideoVideos[id];
+  entry.video.pause();
+  entry.video.removeAttribute("src");
+  entry.video.load();
+  if (entry.url) URL.revokeObjectURL(entry.url);
+  Module.hxemvideoVideos[id] = null;
+}
+
+function hxemvideo_set_src_url(id, url) {
   var entry = Module.hxemvideoVideos[id];
   if (entry.url) URL.revokeObjectURL(entry.url);
   entry.url = null;
-  if (url) {
-    entry.video.src = UTF8ToString(url);
-  } else {
-    var bytes = path ? FS.readFile(UTF8ToString(path)) : (growMemViews(), HEAPU8).slice(data, data + length);
-    entry.url = URL.createObjectURL(new Blob([ bytes ]));
-    entry.video.src = entry.url;
-  }
+  entry.video.src = UTF8ToString(url);
   entry.video.load();
 }
 
-function hxemvideo_event(id) {
+function hxemvideo_set_src_file(id, path) {
+  var entry = Module.hxemvideoVideos[id];
+  if (entry.url) URL.revokeObjectURL(entry.url);
+  entry.url = URL.createObjectURL(new Blob([ FS.readFile(UTF8ToString(path)) ]));
+  entry.video.src = entry.url;
+  entry.video.load();
+}
+
+function hxemvideo_set_src_memory(id, data, length) {
+  var entry = Module.hxemvideoVideos[id];
+  if (entry.url) URL.revokeObjectURL(entry.url);
+  entry.url = URL.createObjectURL(new Blob([ (growMemViews(), HEAPU8).slice(data, data + length) ]));
+  entry.video.src = entry.url;
+  entry.video.load();
+}
+
+function hxemvideo_get_current_src(id, buffer, size) {
+  var entry = Module.hxemvideoVideos[id];
+  return entry.string(entry.video.currentSrc || null, buffer, size);
+}
+
+function hxemvideo_load(id) {
+  Module.hxemvideoVideos[id].video.load();
+}
+
+function hxemvideo_play(id) {
+  var entry = Module.hxemvideoVideos[id];
+  entry.stopping = false;
+  entry.started = true;
+  entry.stopped = false;
+  entry.frame = true;
+  entry.start();
+}
+
+function hxemvideo_pause(id) {
+  Module.hxemvideoVideos[id].video.pause();
+}
+
+function hxemvideo_resume(id) {
+  var entry = Module.hxemvideoVideos[id];
+  if (!entry.started || entry.stopped || entry.video.ended || !entry.video.paused) return;
+  entry.stopping = false;
+  entry.start();
+}
+
+function hxemvideo_stop(id) {
+  var entry = Module.hxemvideoVideos[id];
+  entry.stopping = true;
+  entry.stopped = true;
+  entry.ready = null;
+  entry.video.pause();
+  if (entry.video.readyState > 0) entry.video.currentTime = 0;
+  entry.events.push(24);
+}
+
+function hxemvideo_fast_seek(id, time) {
+  var video = Module.hxemvideoVideos[id].video;
+  if (video.readyState == 0) return;
+  if (video.fastSeek) video.fastSeek(time); else video.currentTime = time;
+}
+
+function hxemvideo_can_play_type(type) {
+  var result = document.createElement("video").canPlayType(UTF8ToString(type));
+  return result == "probably" ? 2 : result == "maybe" ? 1 : 0;
+}
+
+function hxemvideo_poll_event(id) {
   var entry = Module.hxemvideoVideos[id];
   return entry.events.length > 0 ? entry.events.shift() : 0;
 }
 
-function hxemvideo_width(id) {
+function hxemvideo_get_ready_state(id) {
+  return Module.hxemvideoVideos[id].video.readyState;
+}
+
+function hxemvideo_get_network_state(id) {
+  return Module.hxemvideoVideos[id].video.networkState;
+}
+
+function hxemvideo_get_paused(id) {
+  return Module.hxemvideoVideos[id].video.paused ? 1 : 0;
+}
+
+function hxemvideo_get_ended(id) {
+  return Module.hxemvideoVideos[id].video.ended ? 1 : 0;
+}
+
+function hxemvideo_get_seeking(id) {
+  return Module.hxemvideoVideos[id].video.seeking ? 1 : 0;
+}
+
+function hxemvideo_get_video_width(id) {
   return Module.hxemvideoVideos[id].video.videoWidth;
 }
 
-function hxemvideo_height(id) {
+function hxemvideo_get_video_height(id) {
   return Module.hxemvideoVideos[id].video.videoHeight;
 }
 
-function hxemvideo_gpu() {
-  return Module.preinitializedWebGPUDevice ? 1 : 0;
+function hxemvideo_get_error_code(id) {
+  var error = Module.hxemvideoVideos[id].video.error;
+  return error ? error.code : 0;
 }
 
-function hxemvideo_frame(id, pixels, width, height) {
+function hxemvideo_get_error_message(id, buffer, size) {
+  var entry = Module.hxemvideoVideos[id];
+  var error = entry.video.error;
+  return entry.string(error ? error.message : null, buffer, size);
+}
+
+function hxemvideo_get_current_time(id) {
+  return Module.hxemvideoVideos[id].video.currentTime;
+}
+
+function hxemvideo_set_current_time(id, time) {
+  var video = Module.hxemvideoVideos[id].video;
+  if (video.readyState > 0) video.currentTime = time;
+}
+
+function hxemvideo_get_duration(id) {
+  return Module.hxemvideoVideos[id].video.duration;
+}
+
+function hxemvideo_get_ranges_length(id, ranges) {
+  var video = Module.hxemvideoVideos[id].video;
+  return [ video.buffered, video.seekable, video.played ][ranges].length;
+}
+
+function hxemvideo_get_ranges_start(id, ranges, index) {
+  var video = Module.hxemvideoVideos[id].video;
+  var list = [ video.buffered, video.seekable, video.played ][ranges];
+  return index >= 0 && index < list.length ? list.start(index) : NaN;
+}
+
+function hxemvideo_get_ranges_end(id, ranges, index) {
+  var video = Module.hxemvideoVideos[id].video;
+  var list = [ video.buffered, video.seekable, video.played ][ranges];
+  return index >= 0 && index < list.length ? list.end(index) : NaN;
+}
+
+function hxemvideo_get_playback_rate(id) {
+  return Module.hxemvideoVideos[id].video.playbackRate;
+}
+
+function hxemvideo_set_playback_rate(id, rate) {
+  Module.hxemvideoVideos[id].video.playbackRate = rate;
+}
+
+function hxemvideo_get_default_playback_rate(id) {
+  return Module.hxemvideoVideos[id].video.defaultPlaybackRate;
+}
+
+function hxemvideo_set_default_playback_rate(id, rate) {
+  Module.hxemvideoVideos[id].video.defaultPlaybackRate = rate;
+}
+
+function hxemvideo_get_preserves_pitch(id) {
+  return Module.hxemvideoVideos[id].video.preservesPitch === false ? 0 : 1;
+}
+
+function hxemvideo_set_preserves_pitch(id, value) {
+  Module.hxemvideoVideos[id].video.preservesPitch = value != 0;
+}
+
+function hxemvideo_get_volume(id) {
+  return Module.hxemvideoVideos[id].video.volume;
+}
+
+function hxemvideo_set_volume(id, volume) {
+  Module.hxemvideoVideos[id].video.volume = Math.min(Math.max(volume, 0), 1);
+}
+
+function hxemvideo_get_muted(id) {
+  return Module.hxemvideoVideos[id].video.muted ? 1 : 0;
+}
+
+function hxemvideo_set_muted(id, value) {
+  Module.hxemvideoVideos[id].video.muted = value != 0;
+}
+
+function hxemvideo_get_default_muted(id) {
+  return Module.hxemvideoVideos[id].video.defaultMuted ? 1 : 0;
+}
+
+function hxemvideo_set_default_muted(id, value) {
+  Module.hxemvideoVideos[id].video.defaultMuted = value != 0;
+}
+
+function hxemvideo_get_loop(id) {
+  return Module.hxemvideoVideos[id].video.loop ? 1 : 0;
+}
+
+function hxemvideo_set_loop(id, value) {
+  Module.hxemvideoVideos[id].video.loop = value != 0;
+}
+
+function hxemvideo_get_autoplay(id) {
+  return Module.hxemvideoVideos[id].video.autoplay ? 1 : 0;
+}
+
+function hxemvideo_set_autoplay(id, value) {
+  Module.hxemvideoVideos[id].video.autoplay = value != 0;
+}
+
+function hxemvideo_get_preload(id) {
+  var preload = Module.hxemvideoVideos[id].video.preload;
+  return preload == "none" ? 0 : preload == "metadata" ? 1 : 2;
+}
+
+function hxemvideo_set_preload(id, preload) {
+  Module.hxemvideoVideos[id].video.preload = [ "none", "metadata", "auto" ][preload] || "auto";
+}
+
+function hxemvideo_get_cross_origin(id, buffer, size) {
+  var entry = Module.hxemvideoVideos[id];
+  return entry.string(entry.video.crossOrigin, buffer, size);
+}
+
+function hxemvideo_set_cross_origin(id, value) {
+  Module.hxemvideoVideos[id].video.crossOrigin = value ? UTF8ToString(value) : null;
+}
+
+function hxemvideo_get_total_video_frames(id) {
+  var video = Module.hxemvideoVideos[id].video;
+  return video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().totalVideoFrames : 0;
+}
+
+function hxemvideo_get_dropped_video_frames(id) {
+  var video = Module.hxemvideoVideos[id].video;
+  return video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().droppedVideoFrames : 0;
+}
+
+function hxemvideo_read_frame(id, pixels, width, height) {
   var entry = Module.hxemvideoVideos[id];
   var video = entry.video;
   if (!entry.started) return 0;
@@ -17258,7 +13655,11 @@ function hxemvideo_frame(id, pixels, width, height) {
   return 1;
 }
 
-function hxemvideo_frame_gpu(id, texture, width, height) {
+function hxemvideo_has_webgpu() {
+  return Module.preinitializedWebGPUDevice ? 1 : 0;
+}
+
+function hxemvideo_copy_frame_webgpu(id, texture, width, height) {
   var entry = Module.hxemvideoVideos[id];
   var video = entry.video;
   var device = Module.preinitializedWebGPUDevice;
@@ -17291,148 +13692,16 @@ function hxemvideo_frame_gpu(id, texture, width, height) {
   return 1;
 }
 
-function hxemvideo_play(id) {
-  var entry = Module.hxemvideoVideos[id];
-  entry.stopping = false;
-  entry.started = true;
-  entry.stopped = false;
-  entry.frame = true;
-  var promise = entry.video.play();
-  if (promise) promise.catch(function(error) {
-    if (error.name != "AbortError") entry.events.push(6);
-  });
-}
-
-function hxemvideo_pause(id) {
-  Module.hxemvideoVideos[id].video.pause();
-}
-
-function hxemvideo_resume(id) {
-  var entry = Module.hxemvideoVideos[id];
-  if (!entry.started || entry.stopped || entry.video.ended || !entry.video.paused) return;
-  entry.stopping = false;
-  var promise = entry.video.play();
-  if (promise) promise.catch(function(error) {
-    if (error.name != "AbortError") entry.events.push(6);
-  });
-}
-
-function hxemvideo_stop(id) {
-  var entry = Module.hxemvideoVideos[id];
-  entry.stopping = true;
-  entry.stopped = true;
-  entry.ready = null;
-  entry.video.pause();
-  if (entry.video.readyState > 0) entry.video.currentTime = 0;
-  entry.events.push(3);
-}
-
-function hxemvideo_get(id, what) {
-  var video = Module.hxemvideoVideos[id].video;
-  switch (what) {
-   case 0:
-    return video.currentTime * 1e3;
-
-   case 1:
-    return isFinite(video.duration) ? video.duration * 1e3 : -1;
-
-   case 2:
-    return video.playbackRate;
-
-   case 3:
-    return !video.paused && !video.ended ? 1 : 0;
-
-   case 4:
-    return isFinite(video.duration) && video.seekable.length > 0 ? 1 : 0;
-  }
-  return 0;
-}
-
-function hxemvideo_set(id, what, value) {
-  var video = Module.hxemvideoVideos[id].video;
-  switch (what) {
-   case 0:
-    if (video.readyState > 0) video.currentTime = value / 1e3;
-    break;
-
-   case 2:
-    video.playbackRate = value;
-    break;
-
-   case 5:
-    video.volume = Math.min(Math.max(value, 0), 1);
-    break;
-
-   case 6:
-    video.loop = value != 0;
-    break;
-  }
-}
-
-function hxemvideo_dispose(id) {
-  var entry = Module.hxemvideoVideos[id];
-  entry.video.pause();
-  entry.video.removeAttribute("src");
-  entry.video.load();
-  if (entry.url) URL.revokeObjectURL(entry.url);
-  Module.hxemvideoVideos[id] = null;
-}
-
-function shadow_web_touch_detected() {
-  var state = Module.shadowTouchState;
-  if (!state) {
-    var device = navigator.maxTouchPoints > 0 || "ontouchstart" in window || !!(window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches);
-    state = Module.shadowTouchState = {
-      device,
-      seen: false
-    };
-    window.addEventListener("touchstart", function() {
-      state.seen = true;
-    }, {
-      passive: true,
-      capture: true
-    });
-    window.addEventListener("pointerdown", function(event) {
-      if (event.pointerType === "touch") state.seen = true;
-    }, {
-      passive: true,
-      capture: true
-    });
-  }
-  return (state.device || state.seen) ? 1 : 0;
-}
-
-function se_fetch_sync(url, data) {
-  var request = new XMLHttpRequest;
-  request.open("GET", UTF8ToString(url), false);
-  request.overrideMimeType("text/plain; charset=x-user-defined");
-  try {
-    request.send(null);
-  } catch (e) {
-    return -1;
-  }
-  if (request.status != 200) return -1;
-  var text = request.responseText;
-  var pointer = _malloc(text.length + 1);
-  for (var i = 0; i < text.length; i++) (growMemViews(), HEAPU8)[pointer + i >>> 0] = text.charCodeAt(i) & 255;
-  (growMemViews(), HEAPU32)[data >>> 2] = pointer;
-  return text.length;
-}
-
-function hx_emscripten_exe_path() {
-  if (typeof process != "object" || typeof process.versions != "object" || typeof process.versions.node != "string" || typeof require != "function") return 0;
-  var file = typeof __filename == "string" ? __filename : process.argv[1];
-  if (!file) return 0;
-  return stringToNewUTF8(require("path").resolve(file));
-}
-
 // Imports from the Wasm binary.
-var ___getTypeName, __embind_initialize_bindings, _main, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, __Znwm, __ZdlPvm, _realloc, __Znam, __ZdaPv, _malloc, _free, __ZdlPv, _pthread_self, _calloc, _fileno, _malloc_usable_size, _wgpuDeviceAddRef, __ZnwmSt11align_val_t, _htons, _ntohs, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, _emscripten_builtin_free, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, _emscripten_builtin_malloc, ___libc_free, ___libc_malloc, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, _strndup, __emscripten_check_mailbox, _memalign, __ZdaPvm, __ZnamSt11align_val_t, ___libc_calloc, ___libc_realloc, _emscripten_builtin_calloc, _emscripten_builtin_realloc, _free_aligned_sized, _free_sized, _malloc_size, _reallocf, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __indirect_function_table, wasmTable;
+var ___getTypeName, __embind_initialize_bindings, _main, __Znwm, _free, __ZdlPvm, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, _realloc, __Znam, __ZdaPv, _malloc, __ZdlPv, _pthread_self, _calloc, _malloc_usable_size, _wgpuDeviceAddRef, __ZnwmSt11align_val_t, _htons, _ntohs, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, _emscripten_builtin_free, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, _emscripten_builtin_malloc, ___libc_free, ___libc_malloc, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, _emscripten_proxy_execute_queue, _emscripten_proxy_finish, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, _strndup, __emscripten_check_mailbox, _memalign, __ZdaPvm, __ZnamSt11align_val_t, ___libc_calloc, ___libc_realloc, _emscripten_builtin_calloc, _emscripten_builtin_realloc, _free_aligned_sized, _free_sized, _malloc_size, _reallocf, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __wasmfs_read_file, __wasmfs_write_file, __wasmfs_mkdir, __wasmfs_rmdir, __wasmfs_open, __wasmfs_mknod, __wasmfs_unlink, __wasmfs_chdir, __wasmfs_symlink, __wasmfs_readlink, __wasmfs_write, __wasmfs_pwrite, __wasmfs_chmod, __wasmfs_fchmod, __wasmfs_lchmod, __wasmfs_llseek, __wasmfs_rename, __wasmfs_read, __wasmfs_pread, __wasmfs_truncate, __wasmfs_ftruncate, __wasmfs_close, __wasmfs_mmap, __wasmfs_msync, __wasmfs_munmap, __wasmfs_utime, __wasmfs_stat, __wasmfs_lstat, __wasmfs_mount, __wasmfs_readdir_start, __wasmfs_readdir_get, __wasmfs_readdir_finish, __wasmfs_get_cwd, _wasmfs_create_jsimpl_backend, _wasmfs_create_memory_backend, __wasmfs_opfs_record_entry, _wasmfs_create_file, _wasmfs_unmount, __indirect_function_table, wasmTable;
 
 function assignWasmExports(wasmExports) {
   ___getTypeName = wasmExports["__getTypeName"];
   __embind_initialize_bindings = wasmExports["_embind_initialize_bindings"];
   _main = Module["_main"] = wasmExports["__main_argc_argv"];
+  __Znwm = Module["__Znwm"] = wasmExports["_Znwm"];
+  _free = wasmExports["free"];
+  __ZdlPvm = Module["__ZdlPvm"] = wasmExports["_ZdlPvm"];
   _ma_device_is_started_emscripten = Module["_ma_device_is_started_emscripten"] = wasmExports["ma_device_is_started_emscripten"];
   _ma_device_post_notification_unlocked_emscripten = Module["_ma_device_post_notification_unlocked_emscripten"] = wasmExports["ma_device_post_notification_unlocked_emscripten"];
   _ma_malloc_emscripten = Module["_ma_malloc_emscripten"] = wasmExports["ma_malloc_emscripten"];
@@ -17462,17 +13731,13 @@ function assignWasmExports(wasmExports) {
   _SDL_free = Module["_SDL_free"] = wasmExports["SDL_free"];
   _Emscripten_SendSystemThemeChangedEvent = Module["_Emscripten_SendSystemThemeChangedEvent"] = wasmExports["Emscripten_SendSystemThemeChangedEvent"];
   _requestFullscreenThroughSDL = Module["_requestFullscreenThroughSDL"] = wasmExports["requestFullscreenThroughSDL"];
-  __Znwm = Module["__Znwm"] = wasmExports["_Znwm"];
-  __ZdlPvm = Module["__ZdlPvm"] = wasmExports["_ZdlPvm"];
   _realloc = wasmExports["realloc"];
   __Znam = Module["__Znam"] = wasmExports["_Znam"];
   __ZdaPv = Module["__ZdaPv"] = wasmExports["_ZdaPv"];
   _malloc = wasmExports["malloc"];
-  _free = wasmExports["free"];
   __ZdlPv = Module["__ZdlPv"] = wasmExports["_ZdlPv"];
   _pthread_self = wasmExports["pthread_self"];
   _calloc = wasmExports["calloc"];
-  _fileno = wasmExports["fileno"];
   _malloc_usable_size = Module["_malloc_usable_size"] = wasmExports["malloc_usable_size"];
   _wgpuDeviceAddRef = wasmExports["wgpuDeviceAddRef"];
   __ZnwmSt11align_val_t = Module["__ZnwmSt11align_val_t"] = wasmExports["_ZnwmSt11align_val_t"];
@@ -17521,6 +13786,8 @@ function assignWasmExports(wasmExports) {
   ___set_thread_state = wasmExports["__set_thread_state"];
   __emscripten_thread_crashed = wasmExports["_emscripten_thread_crashed"];
   _htonl = wasmExports["htonl"];
+  _emscripten_proxy_execute_queue = wasmExports["emscripten_proxy_execute_queue"];
+  _emscripten_proxy_finish = wasmExports["emscripten_proxy_finish"];
   __emscripten_run_js_on_main_thread_done = wasmExports["_emscripten_run_js_on_main_thread_done"];
   __emscripten_run_js_on_main_thread = wasmExports["_emscripten_run_js_on_main_thread"];
   __emscripten_thread_free_data = wasmExports["_emscripten_thread_free_data"];
@@ -17544,6 +13811,44 @@ function assignWasmExports(wasmExports) {
   __emscripten_stack_alloc = wasmExports["_emscripten_stack_alloc"];
   _emscripten_stack_get_current = wasmExports["emscripten_stack_get_current"];
   __emscripten_wasm_worker_initialize = wasmExports["_emscripten_wasm_worker_initialize"];
+  __wasmfs_read_file = wasmExports["_wasmfs_read_file"];
+  __wasmfs_write_file = wasmExports["_wasmfs_write_file"];
+  __wasmfs_mkdir = wasmExports["_wasmfs_mkdir"];
+  __wasmfs_rmdir = wasmExports["_wasmfs_rmdir"];
+  __wasmfs_open = wasmExports["_wasmfs_open"];
+  __wasmfs_mknod = wasmExports["_wasmfs_mknod"];
+  __wasmfs_unlink = wasmExports["_wasmfs_unlink"];
+  __wasmfs_chdir = wasmExports["_wasmfs_chdir"];
+  __wasmfs_symlink = wasmExports["_wasmfs_symlink"];
+  __wasmfs_readlink = wasmExports["_wasmfs_readlink"];
+  __wasmfs_write = wasmExports["_wasmfs_write"];
+  __wasmfs_pwrite = wasmExports["_wasmfs_pwrite"];
+  __wasmfs_chmod = wasmExports["_wasmfs_chmod"];
+  __wasmfs_fchmod = wasmExports["_wasmfs_fchmod"];
+  __wasmfs_lchmod = wasmExports["_wasmfs_lchmod"];
+  __wasmfs_llseek = wasmExports["_wasmfs_llseek"];
+  __wasmfs_rename = wasmExports["_wasmfs_rename"];
+  __wasmfs_read = wasmExports["_wasmfs_read"];
+  __wasmfs_pread = wasmExports["_wasmfs_pread"];
+  __wasmfs_truncate = wasmExports["_wasmfs_truncate"];
+  __wasmfs_ftruncate = wasmExports["_wasmfs_ftruncate"];
+  __wasmfs_close = wasmExports["_wasmfs_close"];
+  __wasmfs_mmap = wasmExports["_wasmfs_mmap"];
+  __wasmfs_msync = wasmExports["_wasmfs_msync"];
+  __wasmfs_munmap = wasmExports["_wasmfs_munmap"];
+  __wasmfs_utime = wasmExports["_wasmfs_utime"];
+  __wasmfs_stat = wasmExports["_wasmfs_stat"];
+  __wasmfs_lstat = wasmExports["_wasmfs_lstat"];
+  __wasmfs_mount = wasmExports["_wasmfs_mount"];
+  __wasmfs_readdir_start = wasmExports["_wasmfs_readdir_start"];
+  __wasmfs_readdir_get = wasmExports["_wasmfs_readdir_get"];
+  __wasmfs_readdir_finish = wasmExports["_wasmfs_readdir_finish"];
+  __wasmfs_get_cwd = wasmExports["_wasmfs_get_cwd"];
+  _wasmfs_create_jsimpl_backend = wasmExports["wasmfs_create_jsimpl_backend"];
+  _wasmfs_create_memory_backend = wasmExports["wasmfs_create_memory_backend"];
+  __wasmfs_opfs_record_entry = wasmExports["_wasmfs_opfs_record_entry"];
+  _wasmfs_create_file = wasmExports["wasmfs_create_file"];
+  _wasmfs_unmount = wasmExports["wasmfs_unmount"];
   __indirect_function_table = wasmTable = wasmExports["__indirect_function_table"];
 }
 
@@ -17554,38 +13859,7 @@ function assignWasmImports() {
     /** @export */ __assert_fail: ___assert_fail,
     /** @export */ __call_sighandler: ___call_sighandler,
     /** @export */ __pthread_create_js: ___pthread_create_js,
-    /** @export */ __syscall_accept4: ___syscall_accept4,
-    /** @export */ __syscall_bind: ___syscall_bind,
-    /** @export */ __syscall_chdir: ___syscall_chdir,
-    /** @export */ __syscall_connect: ___syscall_connect,
-    /** @export */ __syscall_dup3: ___syscall_dup3,
-    /** @export */ __syscall_fcntl64: ___syscall_fcntl64,
-    /** @export */ __syscall_fstat64: ___syscall_fstat64,
-    /** @export */ __syscall_getcwd: ___syscall_getcwd,
-    /** @export */ __syscall_getdents64: ___syscall_getdents64,
-    /** @export */ __syscall_getpeername: ___syscall_getpeername,
-    /** @export */ __syscall_getsockname: ___syscall_getsockname,
-    /** @export */ __syscall_getsockopt: ___syscall_getsockopt,
-    /** @export */ __syscall_ioctl: ___syscall_ioctl,
-    /** @export */ __syscall_listen: ___syscall_listen,
-    /** @export */ __syscall_lstat64: ___syscall_lstat64,
-    /** @export */ __syscall_mkdirat: ___syscall_mkdirat,
-    /** @export */ __syscall_newfstatat: ___syscall_newfstatat,
-    /** @export */ __syscall_openat: ___syscall_openat,
-    /** @export */ __syscall_pipe2: ___syscall_pipe2,
-    /** @export */ __syscall_poll: ___syscall_poll,
-    /** @export */ __syscall_poll_nonblocking: ___syscall_poll_nonblocking,
-    /** @export */ __syscall_readlinkat: ___syscall_readlinkat,
-    /** @export */ __syscall_recvfrom: ___syscall_recvfrom,
-    /** @export */ __syscall_renameat: ___syscall_renameat,
-    /** @export */ __syscall_rmdir: ___syscall_rmdir,
-    /** @export */ __syscall_sendto: ___syscall_sendto,
-    /** @export */ __syscall_setsockopt: ___syscall_setsockopt,
-    /** @export */ __syscall_shutdown: ___syscall_shutdown,
-    /** @export */ __syscall_socket: ___syscall_socket,
-    /** @export */ __syscall_stat64: ___syscall_stat64,
     /** @export */ __syscall_uname: ___syscall_uname,
-    /** @export */ __syscall_unlinkat: ___syscall_unlinkat,
     /** @export */ _abort_js: __abort_js,
     /** @export */ _embind_register_bigint: __embind_register_bigint,
     /** @export */ _embind_register_bool: __embind_register_bool,
@@ -17610,13 +13884,52 @@ function assignWasmImports() {
     /** @export */ _gmtime_js: __gmtime_js,
     /** @export */ _localtime_js: __localtime_js,
     /** @export */ _mktime_js: __mktime_js,
-    /** @export */ _mmap_js: __mmap_js,
-    /** @export */ _munmap_js: __munmap_js,
+    /** @export */ _timegm_js: __timegm_js,
     /** @export */ _tzset_js: __tzset_js,
+    /** @export */ _wasmfs_copy_preloaded_file_data: __wasmfs_copy_preloaded_file_data,
+    /** @export */ _wasmfs_get_num_preloaded_dirs: __wasmfs_get_num_preloaded_dirs,
+    /** @export */ _wasmfs_get_num_preloaded_files: __wasmfs_get_num_preloaded_files,
+    /** @export */ _wasmfs_get_preloaded_child_path: __wasmfs_get_preloaded_child_path,
+    /** @export */ _wasmfs_get_preloaded_file_mode: __wasmfs_get_preloaded_file_mode,
+    /** @export */ _wasmfs_get_preloaded_file_size: __wasmfs_get_preloaded_file_size,
+    /** @export */ _wasmfs_get_preloaded_parent_path: __wasmfs_get_preloaded_parent_path,
+    /** @export */ _wasmfs_get_preloaded_path_name: __wasmfs_get_preloaded_path_name,
+    /** @export */ _wasmfs_jsimpl_alloc_file: __wasmfs_jsimpl_alloc_file,
+    /** @export */ _wasmfs_jsimpl_free_file: __wasmfs_jsimpl_free_file,
+    /** @export */ _wasmfs_jsimpl_get_size: __wasmfs_jsimpl_get_size,
+    /** @export */ _wasmfs_jsimpl_read: __wasmfs_jsimpl_read,
+    /** @export */ _wasmfs_jsimpl_set_size: __wasmfs_jsimpl_set_size,
+    /** @export */ _wasmfs_jsimpl_write: __wasmfs_jsimpl_write,
+    /** @export */ _wasmfs_opfs_close_access: __wasmfs_opfs_close_access,
+    /** @export */ _wasmfs_opfs_close_blob: __wasmfs_opfs_close_blob,
+    /** @export */ _wasmfs_opfs_flush_access: __wasmfs_opfs_flush_access,
+    /** @export */ _wasmfs_opfs_free_directory: __wasmfs_opfs_free_directory,
+    /** @export */ _wasmfs_opfs_free_file: __wasmfs_opfs_free_file,
+    /** @export */ _wasmfs_opfs_get_child: __wasmfs_opfs_get_child,
+    /** @export */ _wasmfs_opfs_get_entries: __wasmfs_opfs_get_entries,
+    /** @export */ _wasmfs_opfs_get_size_access: __wasmfs_opfs_get_size_access,
+    /** @export */ _wasmfs_opfs_get_size_blob: __wasmfs_opfs_get_size_blob,
+    /** @export */ _wasmfs_opfs_get_size_file: __wasmfs_opfs_get_size_file,
+    /** @export */ _wasmfs_opfs_init_root_directory: __wasmfs_opfs_init_root_directory,
+    /** @export */ _wasmfs_opfs_insert_directory: __wasmfs_opfs_insert_directory,
+    /** @export */ _wasmfs_opfs_insert_file: __wasmfs_opfs_insert_file,
+    /** @export */ _wasmfs_opfs_move_file: __wasmfs_opfs_move_file,
+    /** @export */ _wasmfs_opfs_open_access: __wasmfs_opfs_open_access,
+    /** @export */ _wasmfs_opfs_open_blob: __wasmfs_opfs_open_blob,
+    /** @export */ _wasmfs_opfs_open_shared_access: __wasmfs_opfs_open_shared_access,
+    /** @export */ _wasmfs_opfs_read_access: __wasmfs_opfs_read_access,
+    /** @export */ _wasmfs_opfs_read_blob: __wasmfs_opfs_read_blob,
+    /** @export */ _wasmfs_opfs_remove_child: __wasmfs_opfs_remove_child,
+    /** @export */ _wasmfs_opfs_set_size_access: __wasmfs_opfs_set_size_access,
+    /** @export */ _wasmfs_opfs_set_size_file: __wasmfs_opfs_set_size_file,
+    /** @export */ _wasmfs_opfs_write_access: __wasmfs_opfs_write_access,
+    /** @export */ _wasmfs_stdin_get_char: __wasmfs_stdin_get_char,
+    /** @export */ _wasmfs_thread_utils_heartbeat: __wasmfs_thread_utils_heartbeat,
     /** @export */ clock_time_get: _clock_time_get,
     /** @export */ emscripten_asm_const_double_sync_on_main_thread: _emscripten_asm_const_double_sync_on_main_thread,
     /** @export */ emscripten_asm_const_int: _emscripten_asm_const_int,
     /** @export */ emscripten_asm_const_int_sync_on_main_thread: _emscripten_asm_const_int_sync_on_main_thread,
+    /** @export */ emscripten_asm_const_ptr: _emscripten_asm_const_ptr,
     /** @export */ emscripten_asm_const_ptr_sync_on_main_thread: _emscripten_asm_const_ptr_sync_on_main_thread,
     /** @export */ emscripten_audio_context_quantum_size: _emscripten_audio_context_quantum_size,
     /** @export */ emscripten_audio_worklet_post_function_vii: _emscripten_audio_worklet_post_function_vii,
@@ -17629,6 +13942,7 @@ function assignWasmImports() {
     /** @export */ emscripten_date_now: _emscripten_date_now,
     /** @export */ emscripten_destroy_audio_context: _emscripten_destroy_audio_context,
     /** @export */ emscripten_destroy_web_audio_node: _emscripten_destroy_web_audio_node,
+    /** @export */ emscripten_err: _emscripten_err,
     /** @export */ emscripten_exit_fullscreen: _emscripten_exit_fullscreen,
     /** @export */ emscripten_exit_pointerlock: _emscripten_exit_pointerlock,
     /** @export */ emscripten_exit_with_live_runtime: _emscripten_exit_with_live_runtime,
@@ -17642,7 +13956,7 @@ function assignWasmImports() {
     /** @export */ emscripten_get_main_loop_timing: _emscripten_get_main_loop_timing,
     /** @export */ emscripten_get_now: _emscripten_get_now,
     /** @export */ emscripten_get_num_gamepads: _emscripten_get_num_gamepads,
-    /** @export */ emscripten_get_preloaded_image_data_from_FILE: _emscripten_get_preloaded_image_data_from_FILE,
+    /** @export */ emscripten_get_preloaded_image_data: _emscripten_get_preloaded_image_data,
     /** @export */ emscripten_get_screen_size: _emscripten_get_screen_size,
     /** @export */ emscripten_glActiveTexture: _emscripten_glActiveTexture,
     /** @export */ emscripten_glAttachShader: _emscripten_glAttachShader,
@@ -17920,6 +14234,7 @@ function assignWasmImports() {
     /** @export */ emscripten_glWaitSync: _emscripten_glWaitSync,
     /** @export */ emscripten_has_asyncify: _emscripten_has_asyncify,
     /** @export */ emscripten_num_logical_cores: _emscripten_num_logical_cores,
+    /** @export */ emscripten_out: _emscripten_out,
     /** @export */ emscripten_request_fullscreen_strategy: _emscripten_request_fullscreen_strategy,
     /** @export */ emscripten_request_pointerlock: _emscripten_request_pointerlock,
     /** @export */ emscripten_resize_heap: _emscripten_resize_heap,
@@ -17947,6 +14262,7 @@ function assignWasmImports() {
     /** @export */ emscripten_set_window_title: _emscripten_set_window_title,
     /** @export */ emscripten_sleep: _emscripten_sleep,
     /** @export */ emscripten_start_fetch: _emscripten_start_fetch,
+    /** @export */ emscripten_unwind_to_js_event_loop: _emscripten_unwind_to_js_event_loop,
     /** @export */ emscripten_webgl_create_context: _emscripten_webgl_create_context,
     /** @export */ emscripten_webgl_destroy_context: _emscripten_webgl_destroy_context,
     /** @export */ emscripten_webgl_enable_extension: _emscripten_webgl_enable_extension,
@@ -17971,11 +14287,6 @@ function assignWasmImports() {
     /** @export */ environ_get: _environ_get,
     /** @export */ environ_sizes_get: _environ_sizes_get,
     /** @export */ exit: _exit,
-    /** @export */ fd_close: _fd_close,
-    /** @export */ fd_fdstat_get: _fd_fdstat_get,
-    /** @export */ fd_read: _fd_read,
-    /** @export */ fd_seek: _fd_seek,
-    /** @export */ fd_write: _fd_write,
     /** @export */ getaddrinfo: _getaddrinfo,
     /** @export */ getnameinfo: _getnameinfo,
     /** @export */ glActiveTexture: _glActiveTexture,
@@ -18069,21 +14380,32 @@ function assignWasmImports() {
     /** @export */ glVertexAttribPointer: _glVertexAttribPointer,
     /** @export */ glViewport: _glViewport,
     /** @export */ hx_emscripten_exe_path,
+    /** @export */ hxemvideo_copy_frame_webgpu,
     /** @export */ hxemvideo_create,
     /** @export */ hxemvideo_dispose,
-    /** @export */ hxemvideo_event,
-    /** @export */ hxemvideo_frame,
-    /** @export */ hxemvideo_frame_gpu,
-    /** @export */ hxemvideo_get,
-    /** @export */ hxemvideo_gpu,
-    /** @export */ hxemvideo_height,
+    /** @export */ hxemvideo_get_current_time,
+    /** @export */ hxemvideo_get_duration,
+    /** @export */ hxemvideo_get_ended,
+    /** @export */ hxemvideo_get_error_message,
+    /** @export */ hxemvideo_get_paused,
+    /** @export */ hxemvideo_get_playback_rate,
+    /** @export */ hxemvideo_get_ranges_length,
+    /** @export */ hxemvideo_get_video_height,
+    /** @export */ hxemvideo_get_video_width,
+    /** @export */ hxemvideo_has_webgpu,
     /** @export */ hxemvideo_pause,
     /** @export */ hxemvideo_play,
+    /** @export */ hxemvideo_poll_event,
+    /** @export */ hxemvideo_read_frame,
     /** @export */ hxemvideo_resume,
-    /** @export */ hxemvideo_set,
-    /** @export */ hxemvideo_set_source,
+    /** @export */ hxemvideo_set_current_time,
+    /** @export */ hxemvideo_set_loop,
+    /** @export */ hxemvideo_set_playback_rate,
+    /** @export */ hxemvideo_set_src_file,
+    /** @export */ hxemvideo_set_src_memory,
+    /** @export */ hxemvideo_set_src_url,
+    /** @export */ hxemvideo_set_volume,
     /** @export */ hxemvideo_stop,
-    /** @export */ hxemvideo_width,
     /** @export */ memory: wasmMemory,
     /** @export */ proc_exit: _proc_exit,
     /** @export */ random_get: _random_get,
@@ -18152,6 +14474,7 @@ function applySignatureConversions(wasmExports) {
   var makeWrapper_pp = f => a0 => f(a0) >>> 0;
   var makeWrapper_ppp = f => (a0, a1) => f(a0, a1) >>> 0;
   var makeWrapper_p = f => () => f() >>> 0;
+  var makeWrapper_pp____ = f => (a0, a1, a2, a3, a4) => f(a0, a1, a2, a3, a4) >>> 0;
   var origExports = wasmExports;
   wasmExports = {};
   wasmExports["__getTypeName"] = makeWrapper_pp(origExports["__getTypeName"]);
@@ -18172,6 +14495,12 @@ function applySignatureConversions(wasmExports) {
   wasmExports["emscripten_builtin_realloc"] = makeWrapper_ppp(origExports["emscripten_builtin_realloc"]);
   wasmExports["_emscripten_stack_alloc"] = makeWrapper_pp(origExports["_emscripten_stack_alloc"]);
   wasmExports["emscripten_stack_get_current"] = makeWrapper_p(origExports["emscripten_stack_get_current"]);
+  wasmExports["_wasmfs_mmap"] = makeWrapper_pp____(origExports["_wasmfs_mmap"]);
+  wasmExports["_wasmfs_readdir_start"] = makeWrapper_pp(origExports["_wasmfs_readdir_start"]);
+  wasmExports["_wasmfs_readdir_get"] = makeWrapper_pp(origExports["_wasmfs_readdir_get"]);
+  wasmExports["_wasmfs_get_cwd"] = makeWrapper_p(origExports["_wasmfs_get_cwd"]);
+  wasmExports["wasmfs_create_jsimpl_backend"] = makeWrapper_p(origExports["wasmfs_create_jsimpl_backend"]);
+  wasmExports["wasmfs_create_memory_backend"] = makeWrapper_p(origExports["wasmfs_create_memory_backend"]);
   Object.setPrototypeOf(wasmExports, origExports);
   return wasmExports;
 }
