@@ -76,7 +76,7 @@
 		// Without them they are in IndexedDB, read into memory before main runs, and every change is written back on its own.
 		Module.preRun = [function ()
 		{
-			var paths = ["/libsdl"].concat ("".split (/[,;]/).map (function (path) { return path.trim (); }).filter (Boolean));
+			var paths = ["/libsdl"].concat ("/home/web_user".split (/[,;]/).map (function (path) { return path.trim (); }).filter (Boolean));
 			Module.limePersistPaths = paths;
 
 			if (navigator.storage && navigator.storage.persist) navigator.storage.persist ();
