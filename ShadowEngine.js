@@ -1450,7 +1450,7 @@ var UTF8ToString_cache = {};
   ptr >>>= 0;
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 8053170;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 8062130;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -1591,7 +1591,7 @@ var AsciiToString_cache = {};
 var AsciiToString = ptr => {
   ptr >>>= 0;
   var origPtr = ptr;
-  var useCache = ptr >= 1024 && ptr < 8053170;
+  var useCache = ptr >= 1024 && ptr < 8062130;
   if (useCache) {
     var rtn = AsciiToString_cache[origPtr];
     if (rtn != null) {
@@ -12186,10 +12186,10 @@ Module["FS_createDataFile"] = FS_createDataFile;
 var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data, _emscripten_get_screen_size, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _environ_get, _environ_sizes_get, _getaddrinfo, _getnameinfo ];
 
 var ASM_CONSTS = {
-  16336572: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
-  16336649: () => Module["limeOPFS"] ? 1 : 0,
-  16336688: () => Module["limeIDB"] ? 1 : 0,
-  16336726: $0 => {
+  16347052: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
+  16347129: () => Module["limeOPFS"] ? 1 : 0,
+  16347168: () => Module["limeIDB"] ? 1 : 0,
+  16347206: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -12197,7 +12197,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  16336941: () => {
+  16347421: () => {
     if (typeof (Module["SDL3"]) === "undefined") {
       Module["SDL3"] = {};
     }
@@ -12213,7 +12213,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16337255: ($0, $1, $2, $3) => {
+  16347735: ($0, $1, $2, $3) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -12244,7 +12244,7 @@ var ASM_CONSTS = {
     SDL3.ctx.putImageData(SDL3.image, 0, 0);
     return true;
   },
-  16338004: () => {
+  16348484: () => {
     var SDL3 = Module["SDL3"];
     SDL3["mouse_x"] = 0;
     SDL3["mouse_y"] = 0;
@@ -12270,7 +12270,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  16338692: ($0, $1, $2, $3, $4) => {
+  16349172: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -12291,20 +12291,20 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  16339350: $0 => {
+  16349830: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  16339433: () => {
+  16349913: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  16339502: () => Module["SDL3"]["mouse_x"],
-  16339540: () => Module["SDL3"]["mouse_y"],
-  16339578: $0 => Module["SDL3"]["mouse_buttons"][$0],
-  16339626: $0 => {
+  16349982: () => Module["SDL3"]["mouse_x"],
+  16350020: () => Module["SDL3"]["mouse_y"],
+  16350058: $0 => Module["SDL3"]["mouse_buttons"][$0],
+  16350106: $0 => {
     var data = $0;
     if (document.sdlEventHandlerLockKeysCheck) {
       document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
@@ -12316,10 +12316,10 @@ var ASM_CONSTS = {
     };
     document.addEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16340180: () => {
+  16350660: () => {
     document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16340264: $0 => {
+  16350744: $0 => {
     var target = document;
     if (target) {
       target.sdlEventHandlerMouseButtonUpGlobal = function(event) {
@@ -12333,7 +12333,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
     }
   },
-  16340625: $0 => {
+  16351105: $0 => {
     var SDL3 = Module["SDL3"];
     if (SDL3.makePointerEventCStruct === undefined) {
       SDL3.makePointerEventCStruct = function(left, top, event) {
@@ -12371,7 +12371,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16341617: $0 => {
+  16352097: $0 => {
     var id = UTF8ToString($0);
     try {
       var canvas = document.querySelector(id);
@@ -12381,23 +12381,23 @@ var ASM_CONSTS = {
     } catch (e) {}
     return false;
   },
-  16341783: () => document.hasFocus(),
-  16341815: () => {
+  16352263: () => document.hasFocus(),
+  16352295: () => {
     var target = document;
     if (target) {
       target.removeEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
       target.sdlEventHandlerMouseButtonUpGlobal = undefined;
     }
   },
-  16341997: () => document.body.clientWidth,
-  16342035: () => document.body.clientHeight,
-  16342074: () => window.innerWidth,
-  16342104: () => window.innerHeight,
-  16342135: () => window.outerWidth,
-  16342165: () => window.outerHeight,
-  16342196: () => window.pageXOffset,
-  16342227: () => window.pageYOffset,
-  16342258: ($0, $1) => {
+  16352477: () => document.body.clientWidth,
+  16352515: () => document.body.clientHeight,
+  16352554: () => window.innerWidth,
+  16352584: () => window.innerHeight,
+  16352615: () => window.outerWidth,
+  16352645: () => window.outerHeight,
+  16352676: () => window.pageXOffset,
+  16352707: () => window.pageYOffset,
+  16352738: ($0, $1) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12435,7 +12435,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerPointerGeneric);
     }
   },
-  16343646: ($0, $1, $2) => {
+  16354126: ($0, $1, $2) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var data = $0;
@@ -12466,43 +12466,46 @@ var ASM_CONSTS = {
       } catch (e) {}
       SDL3.eventHandlerDropDrop = function(event) {
         event.preventDefault();
-        if (event.dataTransfer.types.includes("text/plain")) {
+        if (event.dataTransfer.files.length === 0 && event.dataTransfer.types.includes("text/plain")) {
           let plain_text = stringToNewUTF8(event.dataTransfer.getData("text/plain"));
           _Emscripten_SendDragTextEvent(data, plain_text);
           _Emscripten_force_free(plain_text);
-        } else if (event.dataTransfer.types.includes("Files")) {
-          let files_read = 0;
-          const files_to_read = event.dataTransfer.files.length;
-          for (let i = 0; i < files_to_read; i++) {
-            const file = event.dataTransfer.files.item(i);
-            const file_reader = new FileReader;
-            file_reader.readAsArrayBuffer(file);
-            file_reader.onload = function(event) {
+        } else if (event.dataTransfer.files.length) {
+          const files = Array.from(event.dataTransfer.files);
+          const handler = SDL3.eventHandlerDropDrop;
+          (async function() {
+            for (const file of files) {
+              if (!file.name || file.name === "." || file.name === ".." || /[\/:]/.test(file.name)) continue;
+              let contents;
+              try {
+                contents = new Uint8Array(await file.arrayBuffer());
+              } catch (e) {
+                continue;
+              }
+              if (SDL3.eventHandlerDropDrop !== handler) return;
               const fs_dropdir = `/tmp/filedrop/${SDL3.drop_count}`;
               SDL3.drop_count += 1;
               const fs_filepath = `${fs_dropdir}/${file.name}`;
               const c_fs_filepath = stringToNewUTF8(fs_filepath);
-              const contents_array8 = new Uint8Array(event.target.result);
+              if (!c_fs_filepath) continue;
               try {
                 FS.mkdir(fs_dropdir);
-                var stream = FS.open(fs_filepath, "w");
-                FS.write(stream, contents_array8, 0, contents_array8.length, 0);
-                FS.close(stream);
+                FS.writeFile(fs_filepath, contents);
                 _Emscripten_SendDragFileEvent(data, c_fs_filepath);
-              } catch (e) {}
-              _Emscripten_force_free(c_fs_filepath);
-              onFileRead();
-            };
-            file_reader.onerror = function(event) {
-              onFileRead();
-            };
-          }
-          function onFileRead() {
-            ++files_read;
-            if (files_read === files_to_read) {
-              _Emscripten_SendDragCompleteEvent(data);
+              } catch (e) {
+                try {
+                  FS.unlink(fs_filepath);
+                } catch (ignored) {}
+                try {
+                  FS.rmdir(fs_dropdir);
+                } catch (ignored) {}
+              } finally {
+                _Emscripten_force_free(c_fs_filepath);
+              }
             }
-          }
+            _Emscripten_SendDragCompleteEvent(data);
+          })();
+          return;
         }
         _Emscripten_SendDragCompleteEvent(data);
       };
@@ -12515,7 +12518,7 @@ var ASM_CONSTS = {
       target.addEventListener("dragleave", SDL3.eventHandlerDropDragend);
     }
   },
-  16346013: $0 => {
+  16356491: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12525,6 +12528,7 @@ var ASM_CONSTS = {
       SDL3.drop_count = undefined;
       function recursive_remove(dirpath) {
         FS.readdir(dirpath).forEach(filename => {
+          if (filename === "." || filename === "..") return;
           const p = `${dirpath}/${filename}`;
           const p_s = FS.stat(p);
           if (FS.isFile(p_s.mode)) {
@@ -12535,15 +12539,16 @@ var ASM_CONSTS = {
         });
         FS.rmdir(dirpath);
       }
-      ("/tmp/filedrop");
-      FS.rmdir("/tmp/filedrop");
+      try {
+        recursive_remove("/tmp/filedrop");
+      } catch (e) {}
       target.removeEventListener("dragover", SDL3.eventHandlerDropDragover);
       SDL3.eventHandlerDropDragover = undefined;
       SDL3.eventHandlerDropDrop = undefined;
       SDL3.eventHandlerDropDragend = undefined;
     }
   },
-  16346843: $0 => {
+  16357383: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       target.removeEventListener("pointerenter", target.sdlEventHandlerPointerEnter);
@@ -12558,7 +12563,7 @@ var ASM_CONSTS = {
       target.sdlEventHandlerPointerGeneric = undefined;
     }
   },
-  16347577: () => {
+  16358117: () => {
     if (!window.matchMedia) {
       return -1;
     }
@@ -12570,7 +12575,7 @@ var ASM_CONSTS = {
     }
     return -1;
   },
-  16347786: () => {
+  16358326: () => {
     if (typeof (Module["SDL3"]) !== "undefined") {
       var SDL3 = Module["SDL3"];
       SDL3.themeChangedMatchMedia.removeEventListener("change", SDL3.eventHandlerThemeChanged);
@@ -12578,14 +12583,49 @@ var ASM_CONSTS = {
       SDL3.eventHandlerThemeChanged = undefined;
     }
   },
-  16348039: () => window.innerWidth,
-  16348069: () => window.innerHeight,
-  16348100: $0 => {
+  16358579: () => window.innerWidth,
+  16358609: () => window.innerHeight,
+  16358640: $0 => {
+    var state = Module["SDL3_screenWakeLock"];
+    if (!$0) {
+      if (state) {
+        delete Module["SDL3_screenWakeLock"];
+        document.removeEventListener("visibilitychange", state.update);
+        state.update();
+      }
+      return;
+    }
+    if (state || !navigator.wakeLock) return;
+    state = ({
+      pending: false,
+      lock: null
+    });
+    Module["SDL3_screenWakeLock"] = state;
+    state.update = async function() {
+      if (Module["SDL3_screenWakeLock"] !== state || document.hidden) {
+        var current = state.lock;
+        state.lock = null;
+        if (current) await current.release().catch(function() {});
+        return;
+      }
+      if (state.pending || (state.lock && !state.lock.released)) return;
+      state.pending = true;
+      try {
+        var lock = await navigator.wakeLock.request("screen");
+        if (Module["SDL3_screenWakeLock"] === state && !document.hidden) state.lock = lock; else await lock.release();
+      } catch (error) {} finally {
+        state.pending = false;
+      }
+    };
+    document.addEventListener("visibilitychange", state.update);
+    state.update();
+  },
+  16359574: $0 => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {
       _requestFullscreenThroughSDL($0);
     };
   },
-  16348209: ($0, $1) => {
+  16359683: ($0, $1) => {
     var ptr = Number($0);
     var len = Number($1);
     var pngData = (growMemViews(), HEAPU8).buffer instanceof ArrayBuffer ? (growMemViews(), 
@@ -12606,12 +12646,12 @@ var ASM_CONSTS = {
     }
     link.href = url;
   },
-  16348752: () => {
+  16360226: () => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {};
   },
-  16348826: () => window.innerWidth,
-  16348856: () => window.innerHeight,
-  16348887: $0 => {
+  16360300: () => window.innerWidth,
+  16360330: () => window.innerHeight,
+  16360361: $0 => {
     var canvas = document.querySelector(UTF8ToString($0));
     canvas.SDL3_original_position = canvas.style.position;
     canvas.SDL3_original_top = canvas.style.top;
@@ -12632,7 +12672,7 @@ var ASM_CONSTS = {
     canvas.style.top = "0";
     canvas.style.left = "0";
   },
-  16349585: () => {
+  16361059: () => {
     var div = document.getElementById("SDL3_fill_document_background_elements");
     if (div) {
       if (div.SDL3_canvas_nextsib) {
@@ -12649,7 +12689,7 @@ var ASM_CONSTS = {
       div.remove();
     }
   },
-  16350144: () => {
+  16361618: () => {
     if (window.matchMedia) {
       var SDL3 = Module["SDL3"];
       SDL3.eventHandlerThemeChanged = function(event) {
@@ -12659,7 +12699,7 @@ var ASM_CONSTS = {
       SDL3.themeChangedMatchMedia.addEventListener("change", SDL3.eventHandlerThemeChanged);
     }
   },
-  16350466: ($0, $1, $2, $3, $4) => {
+  16361940: ($0, $1, $2, $3, $4) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     var background = UTF8ToString($2);
@@ -12679,7 +12719,7 @@ var ASM_CONSTS = {
     dialog.append(p);
     dialog.showModal();
   },
-  16351007: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  16362481: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var dialog_id = UTF8ToString($0);
     var text = UTF8ToString($1);
     var responseId = $2;
@@ -12720,7 +12760,7 @@ var ASM_CONSTS = {
     dialog.append(button);
     return true;
   },
-  16352016: $0 => {
+  16363490: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12728,7 +12768,7 @@ var ASM_CONSTS = {
     }
     return dialog.open;
   },
-  16352154: $0 => {
+  16363628: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12740,27 +12780,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16352336: ($0, $1) => {
+  16363810: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   },
-  16352393: ($0, $1) => {
+  16363867: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
   },
-  16352527: ($0, $1) => {
+  16364001: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     alert(title ? title + "\n\n" + message : message);
   },
-  16352644: $0 => {
+  16364118: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"] || !gamepad["vibrationActuator"]["effects"] || !gamepad["vibrationActuator"]["effects"]["includes"]("trigger-rumble")) {
       return false;
     }
     return true;
   },
-  16352890: $0 => {
+  16364364: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12776,7 +12816,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16353355: $0 => {
+  16364829: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12792,14 +12832,14 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16353827: $0 => {
+  16365301: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
     }
     return gamepad["id"]["toLowerCase"]()["indexOf"]("xinput") >= 0;
   },
-  16353970: () => {
+  16365444: () => {
     const os = ([ "Android", "Linux", "iPhone", "Macintosh", "Windows" ]);
     const ua = navigator["userAgent"];
     for (let i = 0; i < os.length; i++) {
@@ -12809,7 +12849,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16354180: ($0, $1, $2) => {
+  16365654: ($0, $1, $2) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       stringToUTF8("\0", $1, $2);
@@ -12831,8 +12871,8 @@ var ASM_CONSTS = {
     }
     stringToUTF8(output.trim(), $1, $2);
   },
-  16354858: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
-  16354918: $0 => {
+  16366332: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
+  16366392: $0 => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -12841,7 +12881,7 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  16355293: () => {
+  16366767: () => {
     (function() {
       if (globalThis.limeControllerLEDs) return;
       const entries = new Map;
@@ -12995,7 +13035,7 @@ var ASM_CONSTS = {
       });
     })();
   },
-  16359876: ($0, $1, $2, $3, $4) => {
+  16371350: ($0, $1, $2, $3, $4) => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -13020,30 +13060,173 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  16360658: ($0, $1, $2, $3, $4, $5) => {
+  16372132: ($0, $1, $2, $3, $4, $5) => {
     try {
       return globalThis.limeControllerLEDs.set($0, $1, $2, $3, $4, $5);
     } catch (e) {
       return false;
     }
   },
-  16360764: $0 => {
+  16372238: $0 => {
     if (globalThis.limeControllerLEDs) globalThis.limeControllerLEDs.remove($0);
   },
-  16360845: $0 => {
+  16372319: $0 => {
     window.open(UTF8ToString($0), "_blank");
   },
-  16360885: () => {
+  16372359: () => {
     debugger;
   },
-  16360899: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
-  16360956: ($0, $1, $2, $3, $4) => {
+  16372373: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
+  16372430: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var SDL3 = Module["SDL3"];
     var callback = $0;
     var userdata = $1;
     var c_filters = $2;
     var nfilters = $3;
     var allow_many = $4;
+    var is_save = $5;
+    var default_location = $6 ? UTF8ToString($6) : "";
+    var is_folder = $7;
+    if (is_save) {
+      if (SDL3.dialogSaving) {
+        _SDL_Emscripten_OnFileDialogCancel(callback, userdata, -1);
+        return;
+      }
+      SDL3.dialogSaving = true;
+      function fileName(path, fallback) {
+        var parts = path.split(/[\/]/);
+        var name = parts[parts.length - 1];
+        return name && name !== "." && name !== ".." ? name : fallback;
+      }
+      var suggestedName = fileName(default_location, "download");
+      var pickerOptions = {
+        suggestedName
+      };
+      var types = [];
+      for (var i = 0; i < nfilters && c_filters; ++i) {
+        var filter = (c_filters >> 2) + i * 2;
+        var c_name = (growMemViews(), HEAPU32)[filter >>> 0];
+        var c_pattern = (growMemViews(), HEAPU32)[filter + 1 >>> 0];
+        if (!c_pattern) continue;
+        var extensions = UTF8ToString(c_pattern).split(";").filter(function(ext) {
+          return /^[A-Za-z0-9]{1,15}$/.test(ext);
+        }).map(function(ext) {
+          return "." + ext;
+        });
+        if (extensions.length) {
+          types.push({
+            description: c_name ? UTF8ToString(c_name) : "",
+            accept: {
+              "application/octet-stream": extensions
+            }
+          });
+        }
+      }
+      if (types.length) pickerOptions.types = types;
+      var finished = false;
+      var panel = null;
+      var usePicker = typeof window.showSaveFilePicker === "function";
+      function closeDialog() {
+        if (panel) panel.remove();
+        SDL3.dialogSaving = false;
+      }
+      function cancelDialog() {
+        finished = true;
+        closeDialog();
+        _SDL_Emscripten_OnFileDialogCancel(callback, userdata, -1);
+      }
+      function collectFile(name) {
+        var dir = "/tmp/filedialog-save-" + (SDL3.dialog_count = (SDL3.dialog_count || 0) + 1);
+        var path = dir + "/" + name;
+        var c_path = 0;
+        var c_files = 0;
+        FS.mkdir(dir);
+        try {
+          c_path = stringToNewUTF8(path);
+          c_files = _malloc(8);
+          if (!c_path || !c_files) throw new Error("Could not allocate save dialog paths");
+          (growMemViews(), HEAPU32)[c_files >>> 2] = c_path;
+          (growMemViews(), HEAPU32)[(c_files >> 2) + 1 >>> 0] = 0;
+          finished = true;
+          _SDL_Emscripten_OnFileDialogComplete(callback, userdata, c_files, -1);
+          return new Blob([ FS.readFile(path) ], {
+            type: "application/octet-stream"
+          });
+        } finally {
+          if (c_path) _Emscripten_force_free(c_path);
+          if (c_files) _Emscripten_force_free(c_files);
+          try {
+            FS.unlink(path);
+          } catch (error) {}
+          FS.rmdir(dir);
+        }
+      }
+      async function saveFile() {
+        if (panel) panel.remove();
+        var handle = null;
+        if (usePicker) {
+          try {
+            handle = await window.showSaveFilePicker(pickerOptions);
+          } catch (error) {
+            if (error.name === "AbortError") {
+              cancelDialog();
+            } else {
+              usePicker = false;
+              showSaveButton();
+            }
+            return;
+          }
+        }
+        try {
+          if (handle) {
+            var writer = await handle.createWritable();
+            try {
+              await writer.write(collectFile(fileName(handle.name, suggestedName)));
+              await writer.close();
+            } catch (error) {
+              await writer.abort().catch(function() {});
+              throw error;
+            }
+          } else {
+            var url = URL.createObjectURL(collectFile(suggestedName));
+            var link = document.createElement("a");
+            link.href = url;
+            link.download = suggestedName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(function() {
+              URL.revokeObjectURL(url);
+            }, 1e3);
+          }
+        } catch (error) {
+          console.error("Could not save file:", error);
+          if (!finished) _SDL_Emscripten_OnFileDialogError(callback, userdata, -1);
+        } finally {
+          closeDialog();
+        }
+      }
+      function showSaveButton() {
+        panel = document.createElement("div");
+        panel.style.cssText = "position:fixed; inset:auto 8px 8px auto; margin:0; z-index:10000; display:flex; gap:8px; padding:8px; background:#181820; color:white; border:1px solid #888; border-radius:6px";
+        var save = document.createElement("button");
+        save.type = "button";
+        save.textContent = usePicker ? "Save As…" : "Download";
+        save.onclick = saveFile;
+        var cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.textContent = "Cancel";
+        cancel.onclick = cancelDialog;
+        panel.append(save, cancel);
+        document.body.appendChild(panel);
+        if (panel.showPopover) {
+          panel.popover = "manual";
+          panel.showPopover();
+        }
+      }
+      if (!navigator.userActivation || navigator.userActivation.isActive) saveFile(); else showSaveButton();
+      return;
+    }
     var filter = "";
     if (nfilters > 0 && c_filters !== 0) {
       for (var i = 0; i < nfilters; ++i) {
@@ -13066,7 +13249,7 @@ var ASM_CONSTS = {
     var input = document.createElement("input");
     input.type = "file";
     input.multiple = !!allow_many;
-    input.accept = filter;
+    if (is_folder) input.webkitdirectory = true; else input.accept = filter;
     input.oncancel = function() {
       input.oncancel = null;
       input.onchange = null;
@@ -13078,6 +13261,79 @@ var ASM_CONSTS = {
       var files = Array.from(input.files);
       if (files.length == 0) {
         _SDL_Emscripten_OnFileDialogCancel(callback, userdata, -1);
+        return;
+      }
+      if (is_folder) {
+        (async function() {
+          const base = "/tmp/filedialog";
+          const dir = base + "/" + (SDL3.dialog_count || 0);
+          SDL3.dialog_count = (SDL3.dialog_count || 0) + 1;
+          const directories = new Set;
+          const written = [];
+          const roots = new Set;
+          let paths = 0;
+          const names = [];
+          function makeDir(path) {
+            if (!directories.has(path)) {
+              FS.mkdir(path);
+              directories.add(path);
+            }
+          }
+          try {
+            try {
+              FS.mkdir(base);
+            } catch (error) {
+              if (!FS.isDir(FS.stat(base).mode)) throw error;
+            }
+            makeDir(dir);
+            for (const file of files) {
+              const parts = file.webkitRelativePath.split("/");
+              if (parts.length < 2 || parts.some(part => !part || part === "." || part === ".." || /[\:]/.test(part))) {
+                throw new Error("Invalid imported directory path");
+              }
+              roots.add(dir + "/" + parts[0]);
+              const filename = parts.pop();
+              let parent = dir;
+              for (const part of parts) {
+                parent += "/" + part;
+                makeDir(parent);
+              }
+              const path = parent + "/" + filename;
+              written.push(path);
+              FS.writeFile(path, new Uint8Array(await file.arrayBuffer()));
+            }
+            paths = _malloc((roots.size + 1) * 4);
+            if (!paths) throw new Error("Could not allocate directory paths");
+            for (const root of roots) {
+              const name = stringToNewUTF8(root);
+              if (!name) throw new Error("Could not allocate directory name");
+              (growMemViews(), HEAPU32)[(paths >> 2) + names.length >>> 0] = name;
+              names.push(name);
+            }
+            (growMemViews(), HEAPU32)[(paths >> 2) + names.length >>> 0] = 0;
+          } catch (error) {
+            for (const path of written) {
+              try {
+                FS.unlink(path);
+              } catch (ignored) {}
+            }
+            for (const path of Array.from(directories).reverse()) {
+              try {
+                FS.rmdir(path);
+              } catch (ignored) {}
+            }
+            for (const name of names) _Emscripten_force_free(name);
+            if (paths) _Emscripten_force_free(paths);
+            _SDL_Emscripten_OnFileDialogError(callback, userdata, -1);
+            return;
+          }
+          try {
+            _SDL_Emscripten_OnFileDialogComplete(callback, userdata, paths, -1);
+          } finally {
+            for (const name of names) _Emscripten_force_free(name);
+            _Emscripten_force_free(paths);
+          }
+        })();
         return;
       }
       var c_fs_filepath_arr = _malloc((files.length + 1) * 4);
@@ -13143,7 +13399,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  16363918: ($0, $1) => {
+  16381197: ($0, $1) => {
     var buf = $0;
     var buflen = $1;
     var list = undefined;
@@ -13177,7 +13433,7 @@ var ASM_CONSTS = {
       setValue(buf + i, str.charCodeAt(i), "i8");
     }
   },
-  16364626: ($0, $1, $2, $3, $4, $5) => {
+  16381905: ($0, $1, $2, $3, $4, $5) => {
     if (typeof window === "undefined" || (window.AudioContext || window.webkitAudioContext) === undefined) {
       return 0;
     }
@@ -13252,7 +13508,7 @@ var ASM_CONSTS = {
     window.miniaudio.referenceCount += 1;
     return 1;
   },
-  16366906: () => {
+  16384185: () => {
     if (typeof (window.miniaudio) !== "undefined") {
       window.miniaudio.referenceCount -= 1;
       if (window.miniaudio.referenceCount === 0) {
@@ -13263,7 +13519,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  16367210: () => {
+  16384489: () => {
     try {
       var temp = new (window.AudioContext || window.webkitAudioContext);
       var sampleRate = temp.sampleRate;
@@ -13273,27 +13529,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16367381: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
-  16367485: $0 => {
+  16384660: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
+  16384764: $0 => {
     try {
       return _ma_webaudio_create_audio_context_emscripten($0);
     } catch (error) {
       return 0;
     }
   },
-  16367582: $0 => emscriptenGetAudioObject($0).sampleRate,
-  16367634: ($0, $1) => window.miniaudio.track_device({
+  16384861: $0 => emscriptenGetAudioObject($0).sampleRate,
+  16384913: ($0, $1) => window.miniaudio.track_device({
     webaudio: emscriptenGetAudioObject($0),
     state: 1,
     pDevice: $1
   }),
-  16367743: $0 => {
+  16385022: $0 => {
     var audioContext = emscriptenGetAudioObject($0);
     Promise.resolve().then(function() {
       return audioContext.close();
     }).catch(function() {});
   },
-  16367886: ($0, $1, $2, $3) => {
+  16385165: ($0, $1, $2, $3) => {
     try {
       _ma_webaudio_create_worklet_processor_emscripten($0, $1, $2, $3);
       return 1;
@@ -13301,14 +13557,14 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16368002: ($0, $1, $2, $3, $4) => {
+  16385281: ($0, $1, $2, $3, $4) => {
     try {
       return _ma_webaudio_create_worklet_node_emscripten($0, $1, $2, $3, $4);
     } catch (error) {
       return 0;
     }
   },
-  16368114: ($0, $1, $2, $3, $4) => {
+  16385393: ($0, $1, $2, $3, $4) => {
     var getMediaResult = 0;
     var device = window.miniaudio.get_device_by_index($3);
     var audioWorklet = emscriptenGetAudioObject($0);
@@ -13374,7 +13630,7 @@ var ASM_CONSTS = {
     }
     return getMediaResult;
   },
-  16369962: ($0, $1) => {
+  16387241: ($0, $1) => {
     var audioWorklet = emscriptenGetAudioObject($0);
     var audioContext = emscriptenGetAudioObject($1);
     try {
@@ -13384,7 +13640,7 @@ var ASM_CONSTS = {
       return -1;
     }
   },
-  16370159: $0 => {
+  16387438: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.closed = true;
     device.pDevice = undefined;
@@ -13404,31 +13660,31 @@ var ASM_CONSTS = {
       device.stream = undefined;
     }
   },
-  16370651: $0 => {
+  16387930: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.close().catch(function() {});
     device.webaudio = undefined;
   },
-  16370785: $0 => {
+  16388064: $0 => {
     window.miniaudio.untrack_device_by_index($0);
   },
-  16370835: $0 => {
+  16388114: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.resume();
     device.state = window.miniaudio.device_status.started;
   },
-  16370975: $0 => {
+  16388254: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.suspend();
     device.state = window.miniaudio.device_status.stopped;
   },
-  16371116: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
-  16371204: $0 => {
+  16388395: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
+  16388483: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(JSON.parse(UTF8ToString($0)));
     } catch (e) {}
   },
-  16371396: $0 => {
+  16388675: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate($0);
     } catch (e) {}
@@ -13616,6 +13872,73 @@ function bgfxWebCodecsDestroy(_id) {
     } catch (e) {}
   }
   delete state.list[_id];
+}
+
+function se_get_renderer_option() {
+  const requested = Module["limeRenderer"] || new URLSearchParams(location.search).get("renderer") || "";
+  for (const entry of requested.toLowerCase().split(/[,;]/)) {
+    const name = entry.trim();
+    if (name === "webgpu") return 1;
+    if (name === "webgl") return 2;
+  }
+  return 0;
+}
+
+function se_save_renderer_option(index) {
+  const selected = [ "auto", "webgpu", "webgl" ][index] || "auto";
+  const url = new URL(location.href);
+  const order = selected === "webgpu" ? "webgpu,webgl" : selected;
+  try {
+    localStorage.setItem("shadow-engine.renderer", order);
+    url.searchParams.delete("renderer");
+  } catch (error) {
+    url.searchParams.set("renderer", order);
+  }
+  history.replaceState(history.state, "", url.href);
+}
+
+function lime_init_browser_clipboard() {
+  if (Module.limeClipboard) return;
+  const clipboard = {};
+  Module.limeClipboard = clipboard;
+  document.addEventListener("paste", event => {
+    if (event.clipboardData && event.clipboardData.types.includes("text/plain")) {
+      clipboard.paste = {
+        text: event.clipboardData.getData("text/plain"),
+        time: performance.now()
+      };
+    }
+  });
+}
+
+function lime_write_browser_clipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(UTF8ToString(text)).catch(() => {});
+  }
+}
+
+function lime_read_browser_clipboard(callback, root, usePasteEvent) {
+  function finish(text) {
+    const pointer = typeof text === "string" ? stringToNewUTF8(text) : 0;
+    try {
+      getWasmTableEntry(callback)(root, pointer);
+    } finally {
+      if (pointer) _free(pointer);
+    }
+  }
+  function read() {
+    const clipboard = Module.limeClipboard;
+    const paste = clipboard && clipboard.paste;
+    if (usePasteEvent && paste && performance.now() - paste.time < 500) {
+      clipboard.paste = null;
+      finish(paste.text);
+    } else if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(finish, () => finish(null));
+    } else {
+      finish(null);
+    }
+  }
+  if (usePasteEvent) setTimeout(read, 0); else read();
 }
 
 function shadow_web_touch_detected() {
@@ -14793,10 +15116,15 @@ function assignWasmImports() {
     /** @export */ hxemvideo_set_src_url,
     /** @export */ hxemvideo_set_volume,
     /** @export */ hxemvideo_stop,
+    /** @export */ lime_init_browser_clipboard,
+    /** @export */ lime_read_browser_clipboard,
+    /** @export */ lime_write_browser_clipboard,
     /** @export */ memory: wasmMemory,
     /** @export */ proc_exit: _proc_exit,
     /** @export */ random_get: _random_get,
     /** @export */ se_fetch_sync,
+    /** @export */ se_get_renderer_option,
+    /** @export */ se_save_renderer_option,
     /** @export */ shadow_web_touch_detected,
     /** @export */ wgpuAdapterGetFeatures: _wgpuAdapterGetFeatures,
     /** @export */ wgpuAdapterGetLimits: _wgpuAdapterGetLimits,
