@@ -1450,7 +1450,7 @@ var UTF8ToString_cache = {};
   ptr >>>= 0;
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 8092594;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 11477002;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -1524,6 +1524,8 @@ function ___pthread_create_js(pthread_ptr, attr, startRoutine, arg) {
   return spawnThread(threadParams);
 }
 
+var ___syscall_getuid32 = () => 0;
+
 const EFAULT = 21;
 
 var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
@@ -1591,7 +1593,7 @@ var AsciiToString_cache = {};
 var AsciiToString = ptr => {
   ptr >>>= 0;
   var origPtr = ptr;
-  var useCache = ptr >= 1024 && ptr < 8092594;
+  var useCache = ptr >= 1024 && ptr < 11477002;
   if (useCache) {
     var rtn = AsciiToString_cache[origPtr];
     if (rtn != null) {
@@ -12186,10 +12188,10 @@ Module["FS_createDataFile"] = FS_createDataFile;
 var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data, _emscripten_get_screen_size, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _environ_get, _environ_sizes_get, _getaddrinfo, _getnameinfo ];
 
 var ASM_CONSTS = {
-  16385436: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
-  16385513: () => Module["limeOPFS"] ? 1 : 0,
-  16385552: () => Module["limeIDB"] ? 1 : 0,
-  16385590: $0 => {
+  19791212: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
+  19791289: () => Module["limeOPFS"] ? 1 : 0,
+  19791328: () => Module["limeIDB"] ? 1 : 0,
+  19791366: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -12197,7 +12199,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  16385805: () => {
+  19791581: () => {
     if (typeof (Module["SDL3"]) === "undefined") {
       Module["SDL3"] = {};
     }
@@ -12213,7 +12215,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16386119: ($0, $1, $2, $3) => {
+  19791895: ($0, $1, $2, $3) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -12244,7 +12246,7 @@ var ASM_CONSTS = {
     SDL3.ctx.putImageData(SDL3.image, 0, 0);
     return true;
   },
-  16386868: () => {
+  19792644: () => {
     var SDL3 = Module["SDL3"];
     SDL3["mouse_x"] = 0;
     SDL3["mouse_y"] = 0;
@@ -12270,7 +12272,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  16387556: ($0, $1, $2, $3, $4) => {
+  19793332: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -12291,20 +12293,20 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  16388214: $0 => {
+  19793990: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  16388297: () => {
+  19794073: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  16388366: () => Module["SDL3"]["mouse_x"],
-  16388404: () => Module["SDL3"]["mouse_y"],
-  16388442: $0 => Module["SDL3"]["mouse_buttons"][$0],
-  16388490: $0 => {
+  19794142: () => Module["SDL3"]["mouse_x"],
+  19794180: () => Module["SDL3"]["mouse_y"],
+  19794218: $0 => Module["SDL3"]["mouse_buttons"][$0],
+  19794266: $0 => {
     var data = $0;
     if (document.sdlEventHandlerLockKeysCheck) {
       document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
@@ -12316,10 +12318,10 @@ var ASM_CONSTS = {
     };
     document.addEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16389044: () => {
+  19794820: () => {
     document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  16389128: $0 => {
+  19794904: $0 => {
     var target = document;
     if (target) {
       target.sdlEventHandlerMouseButtonUpGlobal = function(event) {
@@ -12333,7 +12335,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
     }
   },
-  16389489: $0 => {
+  19795265: $0 => {
     var SDL3 = Module["SDL3"];
     if (SDL3.makePointerEventCStruct === undefined) {
       SDL3.makePointerEventCStruct = function(left, top, event) {
@@ -12371,7 +12373,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  16390481: $0 => {
+  19796257: $0 => {
     var id = UTF8ToString($0);
     try {
       var canvas = document.querySelector(id);
@@ -12381,23 +12383,23 @@ var ASM_CONSTS = {
     } catch (e) {}
     return false;
   },
-  16390647: () => document.hasFocus(),
-  16390679: () => {
+  19796423: () => document.hasFocus(),
+  19796455: () => {
     var target = document;
     if (target) {
       target.removeEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
       target.sdlEventHandlerMouseButtonUpGlobal = undefined;
     }
   },
-  16390861: () => document.body.clientWidth,
-  16390899: () => document.body.clientHeight,
-  16390938: () => window.innerWidth,
-  16390968: () => window.innerHeight,
-  16390999: () => window.outerWidth,
-  16391029: () => window.outerHeight,
-  16391060: () => window.pageXOffset,
-  16391091: () => window.pageYOffset,
-  16391122: ($0, $1) => {
+  19796637: () => document.body.clientWidth,
+  19796675: () => document.body.clientHeight,
+  19796714: () => window.innerWidth,
+  19796744: () => window.innerHeight,
+  19796775: () => window.outerWidth,
+  19796805: () => window.outerHeight,
+  19796836: () => window.pageXOffset,
+  19796867: () => window.pageYOffset,
+  19796898: ($0, $1) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12435,7 +12437,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerPointerGeneric);
     }
   },
-  16392510: ($0, $1, $2) => {
+  19798286: ($0, $1, $2) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var data = $0;
@@ -12518,7 +12520,7 @@ var ASM_CONSTS = {
       target.addEventListener("dragleave", SDL3.eventHandlerDropDragend);
     }
   },
-  16394875: $0 => {
+  19800651: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12548,7 +12550,7 @@ var ASM_CONSTS = {
       SDL3.eventHandlerDropDragend = undefined;
     }
   },
-  16395767: $0 => {
+  19801543: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       target.removeEventListener("pointerenter", target.sdlEventHandlerPointerEnter);
@@ -12563,7 +12565,7 @@ var ASM_CONSTS = {
       target.sdlEventHandlerPointerGeneric = undefined;
     }
   },
-  16396501: () => {
+  19802277: () => {
     if (!window.matchMedia) {
       return -1;
     }
@@ -12575,7 +12577,7 @@ var ASM_CONSTS = {
     }
     return -1;
   },
-  16396710: () => {
+  19802486: () => {
     if (typeof (Module["SDL3"]) !== "undefined") {
       var SDL3 = Module["SDL3"];
       SDL3.themeChangedMatchMedia.removeEventListener("change", SDL3.eventHandlerThemeChanged);
@@ -12583,9 +12585,9 @@ var ASM_CONSTS = {
       SDL3.eventHandlerThemeChanged = undefined;
     }
   },
-  16396963: () => window.innerWidth,
-  16396993: () => window.innerHeight,
-  16397024: $0 => {
+  19802739: () => window.innerWidth,
+  19802769: () => window.innerHeight,
+  19802800: $0 => {
     var state = Module["SDL3_screenWakeLock"];
     if (!$0) {
       if (state) {
@@ -12620,12 +12622,12 @@ var ASM_CONSTS = {
     document.addEventListener("visibilitychange", state.update);
     state.update();
   },
-  16397958: $0 => {
+  19803734: $0 => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {
       _requestFullscreenThroughSDL($0);
     };
   },
-  16398067: ($0, $1) => {
+  19803843: ($0, $1) => {
     var ptr = Number($0);
     var len = Number($1);
     var pngData = (growMemViews(), HEAPU8).buffer instanceof ArrayBuffer ? (growMemViews(), 
@@ -12646,12 +12648,12 @@ var ASM_CONSTS = {
     }
     link.href = url;
   },
-  16398610: () => {
+  19804386: () => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {};
   },
-  16398684: () => window.innerWidth,
-  16398714: () => window.innerHeight,
-  16398745: $0 => {
+  19804460: () => window.innerWidth,
+  19804490: () => window.innerHeight,
+  19804521: $0 => {
     var canvas = document.querySelector(UTF8ToString($0));
     canvas.SDL3_original_position = canvas.style.position;
     canvas.SDL3_original_top = canvas.style.top;
@@ -12672,7 +12674,7 @@ var ASM_CONSTS = {
     canvas.style.top = "0";
     canvas.style.left = "0";
   },
-  16399443: () => {
+  19805219: () => {
     var div = document.getElementById("SDL3_fill_document_background_elements");
     if (div) {
       if (div.SDL3_canvas_nextsib) {
@@ -12689,7 +12691,7 @@ var ASM_CONSTS = {
       div.remove();
     }
   },
-  16400002: () => {
+  19805778: () => {
     if (window.matchMedia) {
       var SDL3 = Module["SDL3"];
       SDL3.eventHandlerThemeChanged = function(event) {
@@ -12699,7 +12701,7 @@ var ASM_CONSTS = {
       SDL3.themeChangedMatchMedia.addEventListener("change", SDL3.eventHandlerThemeChanged);
     }
   },
-  16400324: ($0, $1, $2, $3, $4) => {
+  19806100: ($0, $1, $2, $3, $4) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     var background = UTF8ToString($2);
@@ -12719,7 +12721,7 @@ var ASM_CONSTS = {
     dialog.append(p);
     dialog.showModal();
   },
-  16400865: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  19806641: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var dialog_id = UTF8ToString($0);
     var text = UTF8ToString($1);
     var responseId = $2;
@@ -12760,7 +12762,7 @@ var ASM_CONSTS = {
     dialog.append(button);
     return true;
   },
-  16401874: $0 => {
+  19807650: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12768,7 +12770,7 @@ var ASM_CONSTS = {
     }
     return dialog.open;
   },
-  16402012: $0 => {
+  19807788: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12780,27 +12782,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16402194: ($0, $1) => {
+  19807970: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   },
-  16402251: ($0, $1) => {
+  19808027: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
   },
-  16402385: ($0, $1) => {
+  19808161: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     alert(title ? title + "\n\n" + message : message);
   },
-  16402502: $0 => {
+  19808278: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"] || !gamepad["vibrationActuator"]["effects"] || !gamepad["vibrationActuator"]["effects"]["includes"]("trigger-rumble")) {
       return false;
     }
     return true;
   },
-  16402748: $0 => {
+  19808524: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12816,7 +12818,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16403213: $0 => {
+  19808989: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12832,14 +12834,14 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16403685: $0 => {
+  19809461: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
     }
     return gamepad["id"]["toLowerCase"]()["indexOf"]("xinput") >= 0;
   },
-  16403828: () => {
+  19809604: () => {
     const os = ([ "Android", "Linux", "iPhone", "Macintosh", "Windows" ]);
     const ua = navigator["userAgent"];
     for (let i = 0; i < os.length; i++) {
@@ -12849,7 +12851,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  16404038: ($0, $1, $2) => {
+  19809814: ($0, $1, $2) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       stringToUTF8("\0", $1, $2);
@@ -12871,8 +12873,8 @@ var ASM_CONSTS = {
     }
     stringToUTF8(output.trim(), $1, $2);
   },
-  16404716: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
-  16404776: $0 => {
+  19810492: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
+  19810552: $0 => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -12881,7 +12883,7 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  16405151: () => {
+  19810927: () => {
     (function() {
       if (globalThis.limeControllerLEDs) return;
       const entries = new Map;
@@ -13035,7 +13037,7 @@ var ASM_CONSTS = {
       });
     })();
   },
-  16409734: ($0, $1, $2, $3, $4) => {
+  19815510: ($0, $1, $2, $3, $4) => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -13060,24 +13062,24 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  16410516: ($0, $1, $2, $3, $4, $5) => {
+  19816292: ($0, $1, $2, $3, $4, $5) => {
     try {
       return globalThis.limeControllerLEDs.set($0, $1, $2, $3, $4, $5);
     } catch (e) {
       return false;
     }
   },
-  16410622: $0 => {
+  19816398: $0 => {
     if (globalThis.limeControllerLEDs) globalThis.limeControllerLEDs.remove($0);
   },
-  16410703: $0 => {
+  19816479: $0 => {
     window.open(UTF8ToString($0), "_blank");
   },
-  16410743: () => {
+  19816519: () => {
     debugger;
   },
-  16410757: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
-  16410814: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  19816533: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
+  19816590: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var SDL3 = Module["SDL3"];
     var callback = $0;
     var userdata = $1;
@@ -13399,7 +13401,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  16419581: ($0, $1) => {
+  19825357: ($0, $1) => {
     var buf = $0;
     var buflen = $1;
     var list = undefined;
@@ -13433,7 +13435,7 @@ var ASM_CONSTS = {
       setValue(buf + i, str.charCodeAt(i), "i8");
     }
   },
-  16420289: ($0, $1, $2, $3, $4, $5) => {
+  19826065: ($0, $1, $2, $3, $4, $5) => {
     if (typeof window === "undefined" || (window.AudioContext || window.webkitAudioContext) === undefined) {
       return 0;
     }
@@ -13508,7 +13510,7 @@ var ASM_CONSTS = {
     window.miniaudio.referenceCount += 1;
     return 1;
   },
-  16422569: () => {
+  19828345: () => {
     if (typeof (window.miniaudio) !== "undefined") {
       window.miniaudio.referenceCount -= 1;
       if (window.miniaudio.referenceCount === 0) {
@@ -13519,7 +13521,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  16422873: () => {
+  19828649: () => {
     try {
       var temp = new (window.AudioContext || window.webkitAudioContext);
       var sampleRate = temp.sampleRate;
@@ -13529,27 +13531,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16423044: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
-  16423148: $0 => {
+  19828820: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
+  19828924: $0 => {
     try {
       return _ma_webaudio_create_audio_context_emscripten($0);
     } catch (error) {
       return 0;
     }
   },
-  16423245: $0 => emscriptenGetAudioObject($0).sampleRate,
-  16423297: ($0, $1) => window.miniaudio.track_device({
+  19829021: $0 => emscriptenGetAudioObject($0).sampleRate,
+  19829073: ($0, $1) => window.miniaudio.track_device({
     webaudio: emscriptenGetAudioObject($0),
     state: 1,
     pDevice: $1
   }),
-  16423406: $0 => {
+  19829182: $0 => {
     var audioContext = emscriptenGetAudioObject($0);
     Promise.resolve().then(function() {
       return audioContext.close();
     }).catch(function() {});
   },
-  16423549: ($0, $1, $2, $3) => {
+  19829325: ($0, $1, $2, $3) => {
     try {
       _ma_webaudio_create_worklet_processor_emscripten($0, $1, $2, $3);
       return 1;
@@ -13557,14 +13559,14 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  16423665: ($0, $1, $2, $3, $4) => {
+  19829441: ($0, $1, $2, $3, $4) => {
     try {
       return _ma_webaudio_create_worklet_node_emscripten($0, $1, $2, $3, $4);
     } catch (error) {
       return 0;
     }
   },
-  16423777: ($0, $1, $2, $3, $4) => {
+  19829553: ($0, $1, $2, $3, $4) => {
     var getMediaResult = 0;
     var device = window.miniaudio.get_device_by_index($3);
     var audioWorklet = emscriptenGetAudioObject($0);
@@ -13630,7 +13632,7 @@ var ASM_CONSTS = {
     }
     return getMediaResult;
   },
-  16425625: ($0, $1) => {
+  19831401: ($0, $1) => {
     var audioWorklet = emscriptenGetAudioObject($0);
     var audioContext = emscriptenGetAudioObject($1);
     try {
@@ -13640,7 +13642,7 @@ var ASM_CONSTS = {
       return -1;
     }
   },
-  16425822: $0 => {
+  19831598: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.closed = true;
     device.pDevice = undefined;
@@ -13660,31 +13662,31 @@ var ASM_CONSTS = {
       device.stream = undefined;
     }
   },
-  16426314: $0 => {
+  19832090: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.close().catch(function() {});
     device.webaudio = undefined;
   },
-  16426448: $0 => {
+  19832224: $0 => {
     window.miniaudio.untrack_device_by_index($0);
   },
-  16426498: $0 => {
+  19832274: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.resume();
     device.state = window.miniaudio.device_status.started;
   },
-  16426638: $0 => {
+  19832414: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.suspend();
     device.state = window.miniaudio.device_status.stopped;
   },
-  16426779: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
-  16426867: $0 => {
+  19832555: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
+  19832643: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(JSON.parse(UTF8ToString($0)));
     } catch (e) {}
   },
-  16427059: $0 => {
+  19832835: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate($0);
     } catch (e) {}
@@ -13989,413 +13991,506 @@ function hx_emscripten_exe_path() {
   return stringToNewUTF8(require("path").resolve(file));
 }
 
-function hxemvideo_create() {
-  var videos = Module.hxemvideoVideos || (Module.hxemvideoVideos = [ null ]);
-  var video = document.createElement("video");
-  video.playsInline = true;
-  video.preload = "auto";
-  var entry = {
-    video,
-    events: [],
-    url: null,
-    frame: false,
-    canvas: null,
-    context: null,
-    started: false,
-    stopped: false,
-    stopping: false,
-    copying: false,
-    ready: null,
-    spare: null
-  };
-  var names = [ "abort", "canplay", "canplaythrough", "durationchange", "emptied", "ended", "error", "loadeddata", "loadedmetadata", "loadstart", "pause", "play", "playing", "progress", "ratechange", "resize", "seeked", "seeking", "stalled", "suspend", "timeupdate", "volumechange", "waiting" ];
-  names.forEach(function(name, index) {
-    var code = index + 1;
-    video.addEventListener(name, function() {
-      if (name == "pause" && (video.ended || entry.stopping)) return;
-      entry.events.push(code);
-    });
-  });
-  if (video.requestVideoFrameCallback) {
-    var onFrame = function() {
-      entry.frame = true;
-      video.requestVideoFrameCallback(onFrame);
-    };
-    video.requestVideoFrameCallback(onFrame);
-  }
-  entry.string = function(value, buffer, size) {
-    if (value == null) return -1;
-    if (buffer && size > 0) stringToUTF8(value, buffer, size);
-    return lengthBytesUTF8(value);
-  };
-  entry.start = function() {
-    var promise = video.play();
-    if (promise) promise.catch(function(error) {
-      if (error.name != "AbortError") entry.events.push(25);
-    });
-  };
-  for (var i = 1; i < videos.length; i++) {
-    if (!videos[i]) {
-      videos[i] = entry;
-      return i;
-    }
-  }
-  videos.push(entry);
-  return videos.length - 1;
-}
-
-function hxemvideo_dispose(id) {
-  var entry = Module.hxemvideoVideos[id];
-  entry.video.pause();
-  entry.video.removeAttribute("src");
-  entry.video.load();
-  if (entry.url) URL.revokeObjectURL(entry.url);
-  Module.hxemvideoVideos[id] = null;
-}
-
-function hxemvideo_set_src_url(id, url) {
-  var entry = Module.hxemvideoVideos[id];
-  if (entry.url) URL.revokeObjectURL(entry.url);
-  entry.url = null;
-  entry.video.src = UTF8ToString(url);
-  entry.video.load();
-}
-
-function hxemvideo_set_src_file(id, path) {
-  var entry = Module.hxemvideoVideos[id];
-  if (entry.url) URL.revokeObjectURL(entry.url);
-  entry.url = URL.createObjectURL(new Blob([ FS.readFile(UTF8ToString(path)) ]));
-  entry.video.src = entry.url;
-  entry.video.load();
-}
-
-function hxemvideo_set_src_memory(id, data, length) {
-  var entry = Module.hxemvideoVideos[id];
-  if (entry.url) URL.revokeObjectURL(entry.url);
-  entry.url = URL.createObjectURL(new Blob([ (growMemViews(), HEAPU8).slice(data, data + length) ]));
-  entry.video.src = entry.url;
-  entry.video.load();
-}
-
-function hxemvideo_get_current_src(id, buffer, size) {
-  var entry = Module.hxemvideoVideos[id];
-  return entry.string(entry.video.currentSrc || null, buffer, size);
-}
-
-function hxemvideo_load(id) {
-  Module.hxemvideoVideos[id].video.load();
-}
-
-function hxemvideo_play(id) {
-  var entry = Module.hxemvideoVideos[id];
-  entry.stopping = false;
-  entry.started = true;
-  entry.stopped = false;
-  entry.frame = true;
-  entry.start();
-}
-
-function hxemvideo_pause(id) {
-  Module.hxemvideoVideos[id].video.pause();
-}
-
-function hxemvideo_resume(id) {
-  var entry = Module.hxemvideoVideos[id];
-  if (!entry.started || entry.stopped || entry.video.ended || !entry.video.paused) return;
-  entry.stopping = false;
-  entry.start();
-}
-
-function hxemvideo_stop(id) {
-  var entry = Module.hxemvideoVideos[id];
-  entry.stopping = true;
-  entry.stopped = true;
-  entry.ready = null;
-  entry.video.pause();
-  if (entry.video.readyState > 0) entry.video.currentTime = 0;
-  entry.events.push(24);
-}
-
-function hxemvideo_fast_seek(id, time) {
-  var video = Module.hxemvideoVideos[id].video;
-  if (video.readyState == 0) return;
-  if (video.fastSeek) video.fastSeek(time); else video.currentTime = time;
-}
-
-function hxemvideo_can_play_type(type) {
-  var result = document.createElement("video").canPlayType(UTF8ToString(type));
-  return result == "probably" ? 2 : result == "maybe" ? 1 : 0;
-}
-
-function hxemvideo_poll_event(id) {
-  var entry = Module.hxemvideoVideos[id];
-  return entry.events.length > 0 ? entry.events.shift() : 0;
-}
-
-function hxemvideo_get_ready_state(id) {
-  return Module.hxemvideoVideos[id].video.readyState;
-}
-
-function hxemvideo_get_network_state(id) {
-  return Module.hxemvideoVideos[id].video.networkState;
-}
-
-function hxemvideo_get_paused(id) {
-  return Module.hxemvideoVideos[id].video.paused ? 1 : 0;
-}
-
-function hxemvideo_get_ended(id) {
-  return Module.hxemvideoVideos[id].video.ended ? 1 : 0;
-}
-
-function hxemvideo_get_seeking(id) {
-  return Module.hxemvideoVideos[id].video.seeking ? 1 : 0;
-}
-
-function hxemvideo_get_video_width(id) {
-  return Module.hxemvideoVideos[id].video.videoWidth;
-}
-
-function hxemvideo_get_video_height(id) {
-  return Module.hxemvideoVideos[id].video.videoHeight;
-}
-
-function hxemvideo_get_error_code(id) {
-  var error = Module.hxemvideoVideos[id].video.error;
-  return error ? error.code : 0;
-}
-
-function hxemvideo_get_error_message(id, buffer, size) {
-  var entry = Module.hxemvideoVideos[id];
-  var error = entry.video.error;
-  return entry.string(error ? error.message : null, buffer, size);
-}
-
-function hxemvideo_get_current_time(id) {
-  return Module.hxemvideoVideos[id].video.currentTime;
-}
-
-function hxemvideo_set_current_time(id, time) {
-  var video = Module.hxemvideoVideos[id].video;
-  if (video.readyState > 0) video.currentTime = time;
-}
-
-function hxemvideo_get_duration(id) {
-  return Module.hxemvideoVideos[id].video.duration;
-}
-
-function hxemvideo_get_ranges_length(id, ranges) {
-  var video = Module.hxemvideoVideos[id].video;
-  return [ video.buffered, video.seekable, video.played ][ranges].length;
-}
-
-function hxemvideo_get_ranges_start(id, ranges, index) {
-  var video = Module.hxemvideoVideos[id].video;
-  var list = [ video.buffered, video.seekable, video.played ][ranges];
-  return index >= 0 && index < list.length ? list.start(index) : NaN;
-}
-
-function hxemvideo_get_ranges_end(id, ranges, index) {
-  var video = Module.hxemvideoVideos[id].video;
-  var list = [ video.buffered, video.seekable, video.played ][ranges];
-  return index >= 0 && index < list.length ? list.end(index) : NaN;
-}
-
-function hxemvideo_get_playback_rate(id) {
-  return Module.hxemvideoVideos[id].video.playbackRate;
-}
-
-function hxemvideo_set_playback_rate(id, rate) {
-  Module.hxemvideoVideos[id].video.playbackRate = rate;
-}
-
-function hxemvideo_get_default_playback_rate(id) {
-  return Module.hxemvideoVideos[id].video.defaultPlaybackRate;
-}
-
-function hxemvideo_set_default_playback_rate(id, rate) {
-  Module.hxemvideoVideos[id].video.defaultPlaybackRate = rate;
-}
-
-function hxemvideo_get_preserves_pitch(id) {
-  return Module.hxemvideoVideos[id].video.preservesPitch === false ? 0 : 1;
-}
-
-function hxemvideo_set_preserves_pitch(id, value) {
-  Module.hxemvideoVideos[id].video.preservesPitch = value != 0;
-}
-
-function hxemvideo_get_volume(id) {
-  return Module.hxemvideoVideos[id].video.volume;
-}
-
-function hxemvideo_set_volume(id, volume) {
-  Module.hxemvideoVideos[id].video.volume = Math.min(Math.max(volume, 0), 1);
-}
-
-function hxemvideo_get_muted(id) {
-  return Module.hxemvideoVideos[id].video.muted ? 1 : 0;
-}
-
-function hxemvideo_set_muted(id, value) {
-  Module.hxemvideoVideos[id].video.muted = value != 0;
-}
-
-function hxemvideo_get_default_muted(id) {
-  return Module.hxemvideoVideos[id].video.defaultMuted ? 1 : 0;
-}
-
-function hxemvideo_set_default_muted(id, value) {
-  Module.hxemvideoVideos[id].video.defaultMuted = value != 0;
-}
-
-function hxemvideo_get_loop(id) {
-  return Module.hxemvideoVideos[id].video.loop ? 1 : 0;
-}
-
-function hxemvideo_set_loop(id, value) {
-  Module.hxemvideoVideos[id].video.loop = value != 0;
-}
-
-function hxemvideo_get_autoplay(id) {
-  return Module.hxemvideoVideos[id].video.autoplay ? 1 : 0;
-}
-
-function hxemvideo_set_autoplay(id, value) {
-  Module.hxemvideoVideos[id].video.autoplay = value != 0;
-}
-
-function hxemvideo_get_preload(id) {
-  var preload = Module.hxemvideoVideos[id].video.preload;
-  return preload == "none" ? 0 : preload == "metadata" ? 1 : 2;
-}
-
-function hxemvideo_set_preload(id, preload) {
-  Module.hxemvideoVideos[id].video.preload = [ "none", "metadata", "auto" ][preload] || "auto";
-}
-
-function hxemvideo_get_cross_origin(id, buffer, size) {
-  var entry = Module.hxemvideoVideos[id];
-  return entry.string(entry.video.crossOrigin, buffer, size);
-}
-
-function hxemvideo_set_cross_origin(id, value) {
-  Module.hxemvideoVideos[id].video.crossOrigin = value ? UTF8ToString(value) : null;
-}
-
-function hxemvideo_get_total_video_frames(id) {
-  var video = Module.hxemvideoVideos[id].video;
-  return video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().totalVideoFrames : 0;
-}
-
-function hxemvideo_get_dropped_video_frames(id) {
-  var video = Module.hxemvideoVideos[id].video;
-  return video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().droppedVideoFrames : 0;
-}
-
-function hxemvideo_read_frame(id, pixels, width, height) {
-  var entry = Module.hxemvideoVideos[id];
-  var video = entry.video;
-  if (!entry.started) return 0;
-  if (video.readyState < 2) return 0;
-  var size = width * height * 4;
-  var copied = 0;
-  if (entry.ready) {
-    if (entry.ready.length == size) {
-      (growMemViews(), HEAPU8).set(entry.ready, pixels >>> 0);
-      copied = 1;
-    }
-    entry.spare = entry.ready;
-    entry.ready = null;
-  }
-  if (video.requestVideoFrameCallback) {
-    if (!entry.frame) return copied;
-    entry.frame = false;
-  }
-  if (entry.async === undefined) entry.async = typeof VideoFrame != "undefined" && typeof createImageBitmap != "undefined";
-  if (entry.async) {
-    if (entry.copying) {
-      entry.frame = true;
-      return copied;
-    }
-    entry.copying = true;
-    createImageBitmap(video, {
-      resizeWidth: width,
-      resizeHeight: height
-    }).then(function(bitmap) {
-      var frame = new VideoFrame(bitmap, {
-        timestamp: 0
-      });
-      bitmap.close();
-      var buffer = entry.spare && entry.spare.length == size ? entry.spare : new Uint8Array(size);
-      entry.spare = null;
-      return frame.copyTo(buffer, {
-        format: "RGBA"
-      }).then(function() {
-        frame.close();
-        entry.ready = buffer;
-      }, function(error) {
-        frame.close();
-        throw error;
-      });
-    }).catch(function() {
-      entry.async = false;
-      entry.frame = true;
-    }).finally(function() {
-      entry.copying = false;
-    });
-    return copied;
-  }
-  if (!entry.canvas || entry.canvas.width != width || entry.canvas.height != height) {
-    entry.canvas = new OffscreenCanvas(width, height);
-    entry.context = entry.canvas.getContext("2d", {
-      willReadFrequently: true
-    });
-  }
-  entry.context.drawImage(video, 0, 0, width, height);
-  (growMemViews(), HEAPU8).set(entry.context.getImageData(0, 0, width, height).data, pixels >>> 0);
-  return 1;
-}
-
-function hxemvideo_has_webgpu() {
-  return Module.preinitializedWebGPUDevice ? 1 : 0;
-}
-
-function hxemvideo_copy_frame_webgpu(id, texture, width, height) {
-  var entry = Module.hxemvideoVideos[id];
-  var video = entry.video;
-  var device = Module.preinitializedWebGPUDevice;
-  if (!texture || !device || entry.gpu === false || video.videoWidth != width || video.videoHeight != height) return -1;
-  if (!entry.started || video.readyState < 2) return 0;
-  if (video.requestVideoFrameCallback) {
-    if (!entry.frame) return 0;
-    entry.frame = false;
-  }
-  device.pushErrorScope("validation");
+function hxffmpeg_resolve_url(url) {
+  var text = UTF8ToString(url);
   try {
-    device.queue.copyExternalImageToTexture({
-      source: video
-    }, {
-      texture: WebGPU.getJsObject(texture)
-    }, [ width, height ]);
-  } catch (error) {
-    entry.gpu = false;
-  }
-  device.popErrorScope().then(function(error) {
-    if (error) {
-      entry.gpu = false;
-      entry.frame = true;
+    text = new URL(text, typeof document != "undefined" ? document.baseURI : location.href).href;
+  } catch (error) {}
+  return stringToNewUTF8(text);
+}
+
+function web_video_available_js() {
+  return typeof VideoDecoder != "undefined" && typeof EncodedVideoChunk != "undefined" ? 1 : 0;
+}
+
+function web_video_configure(key, codec, description, description_size, width, height) {
+  var players = Module.hxffmpeg || (Module.hxffmpeg = {});
+  var entry = {
+    decoder: null,
+    config: null,
+    state: 0,
+    frames: [],
+    shown: null,
+    gpu: true,
+    needsKey: true
+  };
+  players[key] = entry;
+  var config = {
+    codec: UTF8ToString(codec),
+    codedWidth: width,
+    codedHeight: height,
+    optimizeForLatency: false
+  };
+  if (description && description_size > 0) config.description = (growMemViews(), HEAPU8).slice(description, description + description_size);
+  var tryConfig = function(acceleration) {
+    var candidate = Object.assign({}, config, {
+      hardwareAcceleration: acceleration
+    });
+    return VideoDecoder.isConfigSupported(candidate).then(function(result) {
+      return result.supported ? candidate : null;
+    }, function() {
+      return null;
+    });
+  };
+  tryConfig("prefer-hardware").then(function(hardware) {
+    if (hardware) return {
+      config: hardware,
+      state: 1
+    };
+    return tryConfig("no-preference").then(function(software) {
+      return software ? {
+        config: software,
+        state: 2
+      } : null;
+    });
+  }).then(function(chosen) {
+    if (players[key] !== entry) return;
+    if (!chosen) {
+      entry.state = 3;
+      return;
+    }
+    try {
+      entry.decoder = new VideoDecoder({
+        output: function(frame) {
+          if (players[key] !== entry) {
+            frame.close();
+            return;
+          }
+          entry.frames.push(frame);
+        },
+        error: function(error) {
+          console.error("hxffmpeg: " + error);
+          entry.state = 4;
+        }
+      });
+      entry.decoder.configure(chosen.config);
+      entry.config = chosen.config;
+      entry.state = chosen.state;
+    } catch (error) {
+      console.error("hxffmpeg: " + error);
+      entry.state = 3;
     }
   });
-  if (entry.gpu === false) {
-    entry.frame = true;
-    return -1;
+}
+
+function web_video_state(key) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  return entry ? entry.state : 3;
+}
+
+function web_video_pending(key) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (!entry || !entry.decoder || entry.decoder.state == "closed") return 0;
+  return entry.decoder.decodeQueueSize + entry.frames.length;
+}
+
+function web_video_decode(key, data, size, timestamp, keyframe) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (!entry || !entry.decoder || entry.decoder.state != "configured") return;
+  if (entry.needsKey && !keyframe) return;
+  entry.needsKey = false;
+  try {
+    entry.decoder.decode(new EncodedVideoChunk({
+      type: keyframe ? "key" : "delta",
+      timestamp,
+      data: (growMemViews(), HEAPU8).slice(data, data + size)
+    }));
+  } catch (error) {
+    console.error("hxffmpeg: " + error);
+    entry.state = 4;
   }
+}
+
+function web_video_reset(key) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (!entry) return;
+  entry.frames.forEach(function(frame) {
+    frame.close();
+  });
+  entry.frames = [];
+  if (entry.shown) {
+    entry.shown.close();
+    entry.shown = null;
+  }
+  if (entry.decoder && entry.decoder.state != "closed") {
+    entry.decoder.reset();
+    entry.decoder.configure(entry.config);
+  }
+  entry.needsKey = true;
+}
+
+function web_video_flush(key) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (entry && entry.decoder && entry.decoder.state == "configured") {
+    entry.decoder.flush().catch(function() {});
+    entry.needsKey = true;
+  }
+}
+
+function web_video_first_timestamp(key, not_before) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (!entry) return -1;
+  var first = -1;
+  entry.frames = entry.frames.filter(function(frame) {
+    if (frame.timestamp < not_before - 1e3) {
+      frame.close();
+      return false;
+    }
+    if (first < 0 || frame.timestamp < first) first = frame.timestamp;
+    return true;
+  });
+  return first;
+}
+
+function web_video_select(key, clock, not_before) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (!entry) return 0;
+  var frames = entry.frames;
+  var best = -1;
+  for (var i = 0; i < frames.length; i++) {
+    var timestamp = frames[i].timestamp;
+    if (timestamp <= clock && timestamp >= not_before - 1e3 && (best < 0 || timestamp > frames[best].timestamp)) best = i;
+  }
+  var keep = [];
+  var chosen = best >= 0 ? frames[best] : null;
+  for (var i = 0; i < frames.length; i++) {
+    var frame = frames[i];
+    if (frame === chosen) continue;
+    if (frame.timestamp < not_before - 1e3 || (chosen && frame.timestamp < chosen.timestamp)) frame.close(); else keep.push(frame);
+  }
+  entry.frames = keep;
+  if (!chosen) return 0;
+  if (entry.shown) entry.shown.close();
+  entry.shown = chosen;
   return 1;
+}
+
+function web_video_has_frame(key) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  return entry && entry.shown ? 1 : 0;
+}
+
+function web_video_upload(key, renderer, texture, width, height) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (!entry || !entry.shown) return 0;
+  var frame = entry.shown;
+  if (!texture) return 0;
+  if (frame.displayWidth != width || frame.displayHeight != height || !entry.gpu) return -1;
+  if (renderer == 1) {
+    var device = Module.preinitializedWebGPUDevice;
+    if (!device || typeof WebGPU == "undefined") return -1;
+    var target;
+    try {
+      target = WebGPU.getJsObject(texture);
+    } catch (error) {
+      entry.gpu = false;
+      return -1;
+    }
+    var source = frame;
+    var again = false;
+    if (entry.gpuMode == 1) {
+      if (entry.bitmapOf !== frame && !entry.bitmapPending) {
+        var of = frame;
+        entry.bitmapPending = true;
+        createImageBitmap(frame).then(function(bitmap) {
+          entry.bitmapPending = false;
+          if (entry.bitmap) entry.bitmap.close();
+          entry.bitmap = bitmap;
+          entry.bitmapOf = of;
+          entry.bitmapShown = false;
+        }, function(error) {
+          entry.bitmapPending = false;
+          console.error("hxffmpeg: " + error);
+          entry.gpu = false;
+        });
+      }
+      again = entry.bitmapOf !== frame;
+      if (!entry.bitmap || entry.bitmapShown) return 0;
+      source = entry.bitmap;
+      entry.bitmapShown = true;
+    }
+    var staging = entry.staging;
+    var checking = (entry.gpuChecks || 0) < 4;
+    if (checking) device.pushErrorScope("validation");
+    var failed = null;
+    try {
+      if (!staging || staging.width != width || staging.height != height || staging.format != target.format) {
+        if (staging) staging.destroy();
+        staging = entry.staging = device.createTexture({
+          size: [ width, height ],
+          format: target.format,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC
+        });
+      }
+      device.queue.copyExternalImageToTexture({
+        source
+      }, {
+        texture: staging
+      }, [ width, height ]);
+      var encoder = device.createCommandEncoder();
+      encoder.copyTextureToTexture({
+        texture: staging
+      }, {
+        texture: target
+      }, [ width, height ]);
+      device.queue.submit([ encoder.finish() ]);
+    } catch (error) {
+      failed = error;
+    }
+    var mode = entry.gpuMode || 0;
+    var fail = function(error) {
+      if ((entry.gpuMode || 0) != mode) return;
+      console.warn("hxffmpeg: " + (mode == 0 ? "no VideoFrame copies, trying ImageBitmap: " : "no GPU copies: ") + (error.message || error));
+      if (mode == 0) {
+        entry.gpuMode = 1;
+        entry.gpuChecks = 0;
+      } else entry.gpu = false;
+    };
+    if (checking) {
+      entry.gpuChecks = (entry.gpuChecks || 0) + 1;
+      device.popErrorScope().then(function(error) {
+        if (error) fail(error);
+      }, function() {});
+    }
+    if (failed) {
+      fail(failed);
+      return entry.gpu ? 0 : -1;
+    }
+    return again ? 2 : 1;
+  }
+  if (renderer == 2) {
+    var gl = GLctx;
+    var glTexture = GL.textures[texture];
+    if (!gl || !glTexture) return -1;
+    var bound = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    var unpackBuffer = gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING);
+    var alignment = gl.getParameter(gl.UNPACK_ALIGNMENT);
+    var rowLength = gl.getParameter(gl.UNPACK_ROW_LENGTH);
+    var skipRows = gl.getParameter(gl.UNPACK_SKIP_ROWS);
+    var skipPixels = gl.getParameter(gl.UNPACK_SKIP_PIXELS);
+    var flipY = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+    var premultiply = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
+    var ok = true;
+    try {
+      gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.bindTexture(gl.TEXTURE_2D, glTexture);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, frame);
+    } catch (error) {
+      console.error("hxffmpeg: " + error);
+      ok = false;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, bound);
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, unpackBuffer);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, alignment);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, rowLength);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, skipRows);
+    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, skipPixels);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flipY);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply);
+    if (!ok) entry.gpu = false;
+    return ok ? 1 : -1;
+  }
+  return -1;
+}
+
+function web_video_dispose(key) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (!entry) return;
+  delete Module.hxffmpeg[key];
+  entry.frames.forEach(function(frame) {
+    frame.close();
+  });
+  if (entry.shown) entry.shown.close();
+  if (entry.staging) entry.staging.destroy();
+  if (entry.bitmap) entry.bitmap.close();
+  if (entry.decoder && entry.decoder.state != "closed") entry.decoder.close();
+}
+
+function web_video_read(key, out, width, height) {
+  var entry = Module.hxffmpeg && Module.hxffmpeg[key];
+  if (!entry || !entry.shown) return 0;
+  try {
+    if (!entry.canvas || entry.canvas.width != width || entry.canvas.height != height) {
+      entry.canvas = new OffscreenCanvas(width, height);
+      entry.context = entry.canvas.getContext("2d", {
+        willReadFrequently: true
+      });
+    }
+    entry.context.drawImage(entry.shown, 0, 0, width, height);
+    (growMemViews(), HEAPU8).set(entry.context.getImageData(0, 0, width, height).data, out >>> 0);
+    return 1;
+  } catch (error) {
+    return 0;
+  }
+}
+
+function web_audio_available() {
+  return typeof AudioDecoder != "undefined" && typeof EncodedAudioChunk != "undefined" ? 1 : 0;
+}
+
+function web_audio_configure(key, codec, description, description_size, rate, channels) {
+  var players = Module.hxffmpegAudio || (Module.hxffmpegAudio = {});
+  var entry = {
+    decoder: null,
+    config: null,
+    state: 0,
+    data: [],
+    outputs: 0
+  };
+  players[key] = entry;
+  var config = {
+    codec: UTF8ToString(codec),
+    sampleRate: rate,
+    numberOfChannels: channels
+  };
+  if (description && description_size > 0) config.description = (growMemViews(), HEAPU8).slice(description, description + description_size);
+  AudioDecoder.isConfigSupported(config).then(function(result) {
+    return result.supported ? result.config || config : null;
+  }, function() {
+    return null;
+  }).then(function(chosen) {
+    if (players[key] !== entry) return;
+    if (!chosen) {
+      entry.state = 3;
+      return;
+    }
+    try {
+      entry.decoder = new AudioDecoder({
+        output: function(data) {
+          if (players[key] !== entry) {
+            data.close();
+            return;
+          }
+          entry.outputs++;
+          entry.data.push(data);
+        },
+        error: function(error) {
+          console.error("hxffmpeg: " + error);
+          entry.state = 4;
+        }
+      });
+      entry.decoder.configure(chosen);
+      entry.config = chosen;
+      entry.state = 1;
+    } catch (error) {
+      console.error("hxffmpeg: " + error);
+      entry.state = 3;
+    }
+  });
+}
+
+function web_audio_state(key) {
+  var entry = Module.hxffmpegAudio && Module.hxffmpegAudio[key];
+  return entry ? entry.state : 3;
+}
+
+function web_audio_pending(key) {
+  var entry = Module.hxffmpegAudio && Module.hxffmpegAudio[key];
+  if (!entry || !entry.decoder) return 0;
+  return entry.decoder.decodeQueueSize + entry.data.length;
+}
+
+function web_audio_decode(key, data, size, timestamp) {
+  var entry = Module.hxffmpegAudio && Module.hxffmpegAudio[key];
+  if (!entry || !entry.decoder || entry.decoder.state != "configured" || entry.state > 2) return;
+  try {
+    entry.decoder.decode(new EncodedAudioChunk({
+      type: "key",
+      timestamp,
+      data: (growMemViews(), HEAPU8).slice(data, data + size)
+    }));
+  } catch (error) {
+    console.error("hxffmpeg: " + error);
+    entry.state = 4;
+  }
+}
+
+function web_audio_reset(key) {
+  var entry = Module.hxffmpegAudio && Module.hxffmpegAudio[key];
+  if (!entry) return;
+  entry.data.forEach(function(data) {
+    data.close();
+  });
+  entry.data = [];
+  if (!entry.decoder || entry.decoder.state == "closed") return;
+  try {
+    entry.decoder.reset();
+    entry.decoder.configure(entry.config);
+  } catch (error) {
+    console.error("hxffmpeg: " + error);
+    entry.state = 4;
+  }
+}
+
+function web_audio_flush(key) {
+  var entry = Module.hxffmpegAudio && Module.hxffmpegAudio[key];
+  if (!entry || !entry.decoder || entry.decoder.state != "configured") return;
+  entry.decoder.flush().catch(function() {});
+}
+
+function web_audio_peek(key, frames, channels, rate, timestamp) {
+  var entry = Module.hxffmpegAudio && Module.hxffmpegAudio[key];
+  if (!entry || entry.data.length == 0) return 0;
+  var data = entry.data[0];
+  (growMemViews(), HEAP32)[frames >>> 2] = data.numberOfFrames;
+  (growMemViews(), HEAP32)[channels >>> 2] = data.numberOfChannels;
+  (growMemViews(), HEAP32)[rate >>> 2] = data.sampleRate;
+  (growMemViews(), HEAPF64)[timestamp >>> 3] = data.timestamp;
+  return 1;
+}
+
+function web_audio_take(key, out) {
+  var entry = Module.hxffmpegAudio && Module.hxffmpegAudio[key];
+  if (!entry || entry.data.length == 0) return;
+  var data = entry.data.shift();
+  var frames = data.numberOfFrames;
+  var channels = data.numberOfChannels;
+  if (out) {
+    var plane = new Float32Array(frames);
+    for (var c = 0; c < channels; c++) {
+      try {
+        data.copyTo(plane, {
+          planeIndex: c,
+          format: "f32-planar"
+        });
+      } catch (error) {
+        var format = data.format;
+        var interleaved = format.indexOf("-planar") < 0;
+        var base = format.replace("-planar", "");
+        var options = {
+          planeIndex: interleaved ? 0 : c
+        };
+        var bytes = new ArrayBuffer(data.allocationSize(options));
+        data.copyTo(bytes, options);
+        var source = base == "f32" ? new Float32Array(bytes) : base == "s16" ? new Int16Array(bytes) : base == "s32" ? new Int32Array(bytes) : new Uint8Array(bytes);
+        var scale = base == "f32" ? 1 : base == "s16" ? 1 / 32768 : base == "s32" ? 1 / 2147483648 : 1 / 128;
+        var bias = base == "u8" ? 128 : 0;
+        for (var i = 0; i < frames; i++) plane[i] = (source[interleaved ? i * channels + c : i] - bias) * scale;
+      }
+      (growMemViews(), HEAPF32).set(plane, (out >> 2) + c * frames >>> 0);
+    }
+  }
+  data.close();
+}
+
+function web_audio_dispose(key) {
+  var entry = Module.hxffmpegAudio && Module.hxffmpegAudio[key];
+  if (!entry) return;
+  delete Module.hxffmpegAudio[key];
+  entry.data.forEach(function(data) {
+    data.close();
+  });
+  if (entry.decoder && entry.decoder.state != "closed") entry.decoder.close();
 }
 
 // Imports from the Wasm binary.
-var ___getTypeName, __embind_initialize_bindings, _main, __Znwm, _free, __ZdlPvm, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, _realloc, __Znam, __ZdaPv, _malloc, __ZdlPv, _pthread_self, _calloc, _malloc_usable_size, _wgpuDeviceAddRef, __ZnwmSt11align_val_t, _htons, _ntohs, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, _emscripten_builtin_free, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, _emscripten_builtin_malloc, ___libc_free, ___libc_malloc, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, _emscripten_proxy_execute_queue, _emscripten_proxy_finish, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, _strndup, __emscripten_check_mailbox, _memalign, __ZdaPvm, __ZnamSt11align_val_t, ___libc_calloc, ___libc_realloc, _emscripten_builtin_calloc, _emscripten_builtin_realloc, _free_aligned_sized, _free_sized, _malloc_size, _reallocf, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __wasmfs_read_file, __wasmfs_write_file, __wasmfs_mkdir, __wasmfs_rmdir, __wasmfs_open, __wasmfs_mknod, __wasmfs_unlink, __wasmfs_chdir, __wasmfs_symlink, __wasmfs_readlink, __wasmfs_write, __wasmfs_pwrite, __wasmfs_chmod, __wasmfs_fchmod, __wasmfs_lchmod, __wasmfs_llseek, __wasmfs_rename, __wasmfs_read, __wasmfs_pread, __wasmfs_truncate, __wasmfs_ftruncate, __wasmfs_close, __wasmfs_mmap, __wasmfs_msync, __wasmfs_munmap, __wasmfs_utime, __wasmfs_stat, __wasmfs_lstat, __wasmfs_mount, __wasmfs_readdir_start, __wasmfs_readdir_get, __wasmfs_readdir_finish, __wasmfs_get_cwd, _wasmfs_create_jsimpl_backend, _wasmfs_create_memory_backend, __wasmfs_opfs_record_entry, _wasmfs_create_file, _wasmfs_unmount, __indirect_function_table, wasmTable;
+var ___getTypeName, __embind_initialize_bindings, _main, __Znwm, _free, __ZdlPvm, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, _realloc, __Znam, __ZdaPv, _malloc, __ZdlPv, _pthread_self, _calloc, _malloc_usable_size, _wgpuDeviceAddRef, __ZnwmSt11align_val_t, _htons, _ntohs, _hxffmpeg_openmpt_probe_file_header_without_filesize, _hxffmpeg_openmpt_is_extension_supported, _hxffmpeg_openmpt_probe_file_header_get_recommended_size, _hxffmpeg_openmpt_module_create_from_memory2, _hxffmpeg_openmpt_module_get_num_subsongs, _hxffmpeg_openmpt_module_select_subsong, _hxffmpeg_openmpt_module_get_duration_seconds, _hxffmpeg_openmpt_module_get_metadata, _hxffmpeg_openmpt_free_string, _hxffmpeg_openmpt_module_get_position_seconds, _hxffmpeg_openmpt_module_read_interleaved_float_stereo, _hxffmpeg_openmpt_module_read_interleaved_float_quad, _hxffmpeg_openmpt_module_read_float_mono, _hxffmpeg_openmpt_module_destroy, _hxffmpeg_openmpt_module_set_position_seconds, _hxffmpeg_openmpt_get_library_version, _hxffmpeg_openmpt_get_core_version, __ZN16hxffmpeg_openmpt19get_library_versionEv, __ZN16hxffmpeg_openmpt16get_core_versionEv, _hxffmpeg_openmpt_get_string, __ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, _hxffmpeg_openmpt_get_supported_extensions, __ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt9exceptionD1Ev, _hxffmpeg_openmpt_log_func_default, _hxffmpeg_openmpt_log_func_silent, _hxffmpeg_openmpt_error_is_transient, _hxffmpeg_openmpt_error_string, _hxffmpeg_openmpt_error_func_default, _hxffmpeg_openmpt_error_func_log, _hxffmpeg_openmpt_error_func_store, _hxffmpeg_openmpt_error_func_ignore, _hxffmpeg_openmpt_error_func_errno, _hxffmpeg_openmpt_error_func_errno_userdata, _hxffmpeg_openmpt_could_open_probability, _hxffmpeg_openmpt_could_open_probability2, _hxffmpeg_openmpt_could_open_propability, _hxffmpeg_openmpt_probe_file_header, _hxffmpeg_openmpt_probe_file_header_from_stream, _hxffmpeg_openmpt_module_create, _hxffmpeg_openmpt_module_create2, _hxffmpeg_openmpt_module_create_from_memory, __ZN16hxffmpeg_openmpt9exceptionD2Ev, _hxffmpeg_openmpt_module_set_log_func, _hxffmpeg_openmpt_module_set_error_func, _hxffmpeg_openmpt_module_error_get_last, _hxffmpeg_openmpt_module_error_get_last_message, _hxffmpeg_openmpt_module_error_set_last, _hxffmpeg_openmpt_module_error_clear, _hxffmpeg_openmpt_module_get_selected_subsong, _hxffmpeg_openmpt_module_get_restart_order, _hxffmpeg_openmpt_module_get_restart_row, _hxffmpeg_openmpt_module_set_repeat_count, _hxffmpeg_openmpt_module_get_repeat_count, _hxffmpeg_openmpt_module_get_time_at_position, _hxffmpeg_openmpt_module_set_position_order_row, _hxffmpeg_openmpt_module_get_render_param, _hxffmpeg_openmpt_module_set_render_param, _hxffmpeg_openmpt_module_read_mono, _hxffmpeg_openmpt_module_read_stereo, _hxffmpeg_openmpt_module_read_quad, _hxffmpeg_openmpt_module_read_float_stereo, _hxffmpeg_openmpt_module_read_float_quad, _hxffmpeg_openmpt_module_read_interleaved_stereo, _hxffmpeg_openmpt_module_read_interleaved_quad, _hxffmpeg_openmpt_module_get_metadata_keys, _hxffmpeg_openmpt_module_get_current_estimated_bpm, _hxffmpeg_openmpt_module_get_current_speed, _hxffmpeg_openmpt_module_get_current_tempo, _hxffmpeg_openmpt_module_get_current_tempo2, _hxffmpeg_openmpt_module_get_current_order, _hxffmpeg_openmpt_module_get_current_pattern, _hxffmpeg_openmpt_module_get_current_row, _hxffmpeg_openmpt_module_get_current_playing_channels, _hxffmpeg_openmpt_module_get_current_channel_vu_mono, _hxffmpeg_openmpt_module_get_current_channel_vu_left, _hxffmpeg_openmpt_module_get_current_channel_vu_right, _hxffmpeg_openmpt_module_get_current_channel_vu_rear_left, _hxffmpeg_openmpt_module_get_current_channel_vu_rear_right, _hxffmpeg_openmpt_module_get_num_channels, _hxffmpeg_openmpt_module_get_num_orders, _hxffmpeg_openmpt_module_get_num_patterns, _hxffmpeg_openmpt_module_get_num_instruments, _hxffmpeg_openmpt_module_get_num_samples, _hxffmpeg_openmpt_module_get_subsong_name, _hxffmpeg_openmpt_module_get_channel_name, _hxffmpeg_openmpt_module_get_order_name, _hxffmpeg_openmpt_module_get_pattern_name, _hxffmpeg_openmpt_module_get_instrument_name, _hxffmpeg_openmpt_module_get_sample_name, _hxffmpeg_openmpt_module_get_order_pattern, _hxffmpeg_openmpt_module_is_order_skip_entry, _hxffmpeg_openmpt_module_is_pattern_skip_item, _hxffmpeg_openmpt_module_is_order_stop_entry, _hxffmpeg_openmpt_module_is_pattern_stop_item, _hxffmpeg_openmpt_module_get_pattern_num_rows, _hxffmpeg_openmpt_module_get_pattern_rows_per_beat, _hxffmpeg_openmpt_module_get_pattern_rows_per_measure, _hxffmpeg_openmpt_module_get_pattern_row_channel_command, _hxffmpeg_openmpt_module_format_pattern_row_channel_command, _hxffmpeg_openmpt_module_highlight_pattern_row_channel_command, _hxffmpeg_openmpt_module_format_pattern_row_channel, _hxffmpeg_openmpt_module_highlight_pattern_row_channel, _hxffmpeg_openmpt_module_get_ctls, _hxffmpeg_openmpt_module_ctl_get, _hxffmpeg_openmpt_module_ctl_get_boolean, _hxffmpeg_openmpt_module_ctl_get_integer, _hxffmpeg_openmpt_module_ctl_get_floatingpoint, _hxffmpeg_openmpt_module_ctl_get_text, _hxffmpeg_openmpt_module_ctl_set, _hxffmpeg_openmpt_module_ctl_set_boolean, _hxffmpeg_openmpt_module_ctl_set_integer, _hxffmpeg_openmpt_module_ctl_set_floatingpoint, _hxffmpeg_openmpt_module_ctl_set_text, _hxffmpeg_openmpt_module_ext_create, _hxffmpeg_openmpt_module_ext_create_from_memory, _hxffmpeg_openmpt_module_ext_destroy, _hxffmpeg_openmpt_module_ext_get_module, _hxffmpeg_openmpt_module_ext_get_interface, __ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZNK16hxffmpeg_openmpt9exception4whatEv, __ZN16hxffmpeg_openmpt9exceptionC2ERKS0_, __ZN16hxffmpeg_openmpt9exceptionC2EOS0_, __ZN16hxffmpeg_openmpt9exceptionaSERKS0_, __ZN16hxffmpeg_openmpt9exceptionaSEOS0_, __ZN16hxffmpeg_openmpt9exceptionD0Ev, __ZN16hxffmpeg_openmpt24get_supported_extensionsEv, __ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt22could_open_probabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE, __ZN16hxffmpeg_openmpt22could_open_propabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE, __ZN16hxffmpeg_openmpt38probe_file_header_get_recommended_sizeEv, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytemy, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhmy, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm, __ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleD2Ev, __ZN16hxffmpeg_openmpt6moduleD0Ev, __ZN16hxffmpeg_openmpt6moduleD1Ev, __ZN16hxffmpeg_openmpt6module14select_subsongEi, __ZNK16hxffmpeg_openmpt6module20get_selected_subsongEv, __ZNK16hxffmpeg_openmpt6module17get_restart_orderEi, __ZNK16hxffmpeg_openmpt6module15get_restart_rowEi, __ZN16hxffmpeg_openmpt6module16set_repeat_countEi, __ZNK16hxffmpeg_openmpt6module16get_repeat_countEv, __ZNK16hxffmpeg_openmpt6module20get_duration_secondsEv, __ZNK16hxffmpeg_openmpt6module20get_time_at_positionEii, __ZN16hxffmpeg_openmpt6module20set_position_secondsEd, __ZNK16hxffmpeg_openmpt6module20get_position_secondsEv, __ZN16hxffmpeg_openmpt6module22set_position_order_rowEii, __ZNK16hxffmpeg_openmpt6module16get_render_paramEi, __ZN16hxffmpeg_openmpt6module16set_render_paramEii, __ZN16hxffmpeg_openmpt6module4readEimPs, __ZN16hxffmpeg_openmpt6module4readEimPsS1_, __ZN16hxffmpeg_openmpt6module4readEimPsS1_S1_S1_, __ZN16hxffmpeg_openmpt6module4readEimPf, __ZN16hxffmpeg_openmpt6module4readEimPfS1_, __ZN16hxffmpeg_openmpt6module4readEimPfS1_S1_S1_, __ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPs, __ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPs, __ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPf, __ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPf, __ZNK16hxffmpeg_openmpt6module17get_metadata_keysEv, __ZNK16hxffmpeg_openmpt6module12get_metadataERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZNK16hxffmpeg_openmpt6module25get_current_estimated_bpmEv, __ZNK16hxffmpeg_openmpt6module17get_current_speedEv, __ZNK16hxffmpeg_openmpt6module17get_current_tempoEv, __ZNK16hxffmpeg_openmpt6module18get_current_tempo2Ev, __ZNK16hxffmpeg_openmpt6module17get_current_orderEv, __ZNK16hxffmpeg_openmpt6module19get_current_patternEv, __ZNK16hxffmpeg_openmpt6module15get_current_rowEv, __ZNK16hxffmpeg_openmpt6module28get_current_playing_channelsEv, __ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_monoEi, __ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_leftEi, __ZNK16hxffmpeg_openmpt6module28get_current_channel_vu_rightEi, __ZNK16hxffmpeg_openmpt6module32get_current_channel_vu_rear_leftEi, __ZNK16hxffmpeg_openmpt6module33get_current_channel_vu_rear_rightEi, __ZNK16hxffmpeg_openmpt6module16get_num_subsongsEv, __ZNK16hxffmpeg_openmpt6module16get_num_channelsEv, __ZNK16hxffmpeg_openmpt6module14get_num_ordersEv, __ZNK16hxffmpeg_openmpt6module16get_num_patternsEv, __ZNK16hxffmpeg_openmpt6module19get_num_instrumentsEv, __ZNK16hxffmpeg_openmpt6module15get_num_samplesEv, __ZNK16hxffmpeg_openmpt6module17get_subsong_namesEv, __ZNK16hxffmpeg_openmpt6module17get_channel_namesEv, __ZNK16hxffmpeg_openmpt6module15get_order_namesEv, __ZNK16hxffmpeg_openmpt6module17get_pattern_namesEv, __ZNK16hxffmpeg_openmpt6module20get_instrument_namesEv, __ZNK16hxffmpeg_openmpt6module16get_sample_namesEv, __ZNK16hxffmpeg_openmpt6module17get_order_patternEi, __ZNK16hxffmpeg_openmpt6module19is_order_skip_entryEi, __ZNK16hxffmpeg_openmpt6module20is_pattern_skip_itemEi, __ZNK16hxffmpeg_openmpt6module19is_order_stop_entryEi, __ZNK16hxffmpeg_openmpt6module20is_pattern_stop_itemEi, __ZNK16hxffmpeg_openmpt6module20get_pattern_num_rowsEi, __ZNK16hxffmpeg_openmpt6module25get_pattern_rows_per_beatEi, __ZNK16hxffmpeg_openmpt6module28get_pattern_rows_per_measureEi, __ZNK16hxffmpeg_openmpt6module31get_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module34format_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module37highlight_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module26format_pattern_row_channelEiiimb, __ZNK16hxffmpeg_openmpt6module29highlight_pattern_row_channelEiiimb, __ZNK16hxffmpeg_openmpt6module8get_ctlsEv, __ZNK16hxffmpeg_openmpt6module7ctl_getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZNK16hxffmpeg_openmpt6module15ctl_get_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module15ctl_get_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module21ctl_get_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module12ctl_get_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt6module7ctl_setERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_, __ZN16hxffmpeg_openmpt6module15ctl_set_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEb, __ZN16hxffmpeg_openmpt6module15ctl_set_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEx, __ZN16hxffmpeg_openmpt6module21ctl_set_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEd, __ZN16hxffmpeg_openmpt6module12ctl_set_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEES5_, __ZN16hxffmpeg_openmpt10module_extC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extD2Ev, __ZN16hxffmpeg_openmpt10module_extD0Ev, __ZN16hxffmpeg_openmpt10module_extD1Ev, __ZN16hxffmpeg_openmpt10module_extC2ERKS0_, __ZN16hxffmpeg_openmpt10module_extaSERKS0_, __ZN16hxffmpeg_openmpt10module_ext13get_interfaceERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKS0_, __ZN16hxffmpeg_openmpt10module_extC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt9exceptionC1EOS0_, __ZN16hxffmpeg_openmpt9exceptionC1ERKS0_, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, _emscripten_builtin_free, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, _emscripten_builtin_malloc, ___libc_free, ___libc_malloc, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, _emscripten_proxy_execute_queue, _emscripten_proxy_finish, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, __emscripten_check_mailbox, _memalign, __ZdaPvm, __ZnamSt11align_val_t, ___libc_calloc, ___libc_realloc, _emscripten_builtin_calloc, _emscripten_builtin_realloc, _free_aligned_sized, _free_sized, _malloc_size, _reallocf, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __wasmfs_read_file, __wasmfs_write_file, __wasmfs_mkdir, __wasmfs_rmdir, __wasmfs_open, __wasmfs_mknod, __wasmfs_unlink, __wasmfs_chdir, __wasmfs_symlink, __wasmfs_readlink, __wasmfs_write, __wasmfs_pwrite, __wasmfs_chmod, __wasmfs_fchmod, __wasmfs_lchmod, __wasmfs_llseek, __wasmfs_rename, __wasmfs_read, __wasmfs_pread, __wasmfs_truncate, __wasmfs_ftruncate, __wasmfs_close, __wasmfs_mmap, __wasmfs_msync, __wasmfs_munmap, __wasmfs_utime, __wasmfs_stat, __wasmfs_lstat, __wasmfs_mount, __wasmfs_readdir_start, __wasmfs_readdir_get, __wasmfs_readdir_finish, __wasmfs_get_cwd, _wasmfs_create_jsimpl_backend, _wasmfs_create_memory_backend, __wasmfs_opfs_record_entry, _wasmfs_create_file, _wasmfs_unmount, __indirect_function_table, _ff_h264_cabac_tables, wasmTable;
 
 function assignWasmExports(wasmExports) {
   ___getTypeName = wasmExports["__getTypeName"];
@@ -14445,6 +14540,267 @@ function assignWasmExports(wasmExports) {
   __ZnwmSt11align_val_t = Module["__ZnwmSt11align_val_t"] = wasmExports["_ZnwmSt11align_val_t"];
   _htons = wasmExports["htons"];
   _ntohs = wasmExports["ntohs"];
+  _hxffmpeg_openmpt_probe_file_header_without_filesize = Module["_hxffmpeg_openmpt_probe_file_header_without_filesize"] = wasmExports["hxffmpeg_openmpt_probe_file_header_without_filesize"];
+  _hxffmpeg_openmpt_is_extension_supported = Module["_hxffmpeg_openmpt_is_extension_supported"] = wasmExports["hxffmpeg_openmpt_is_extension_supported"];
+  _hxffmpeg_openmpt_probe_file_header_get_recommended_size = Module["_hxffmpeg_openmpt_probe_file_header_get_recommended_size"] = wasmExports["hxffmpeg_openmpt_probe_file_header_get_recommended_size"];
+  _hxffmpeg_openmpt_module_create_from_memory2 = Module["_hxffmpeg_openmpt_module_create_from_memory2"] = wasmExports["hxffmpeg_openmpt_module_create_from_memory2"];
+  _hxffmpeg_openmpt_module_get_num_subsongs = Module["_hxffmpeg_openmpt_module_get_num_subsongs"] = wasmExports["hxffmpeg_openmpt_module_get_num_subsongs"];
+  _hxffmpeg_openmpt_module_select_subsong = Module["_hxffmpeg_openmpt_module_select_subsong"] = wasmExports["hxffmpeg_openmpt_module_select_subsong"];
+  _hxffmpeg_openmpt_module_get_duration_seconds = Module["_hxffmpeg_openmpt_module_get_duration_seconds"] = wasmExports["hxffmpeg_openmpt_module_get_duration_seconds"];
+  _hxffmpeg_openmpt_module_get_metadata = Module["_hxffmpeg_openmpt_module_get_metadata"] = wasmExports["hxffmpeg_openmpt_module_get_metadata"];
+  _hxffmpeg_openmpt_free_string = Module["_hxffmpeg_openmpt_free_string"] = wasmExports["hxffmpeg_openmpt_free_string"];
+  _hxffmpeg_openmpt_module_get_position_seconds = Module["_hxffmpeg_openmpt_module_get_position_seconds"] = wasmExports["hxffmpeg_openmpt_module_get_position_seconds"];
+  _hxffmpeg_openmpt_module_read_interleaved_float_stereo = Module["_hxffmpeg_openmpt_module_read_interleaved_float_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_interleaved_float_stereo"];
+  _hxffmpeg_openmpt_module_read_interleaved_float_quad = Module["_hxffmpeg_openmpt_module_read_interleaved_float_quad"] = wasmExports["hxffmpeg_openmpt_module_read_interleaved_float_quad"];
+  _hxffmpeg_openmpt_module_read_float_mono = Module["_hxffmpeg_openmpt_module_read_float_mono"] = wasmExports["hxffmpeg_openmpt_module_read_float_mono"];
+  _hxffmpeg_openmpt_module_destroy = Module["_hxffmpeg_openmpt_module_destroy"] = wasmExports["hxffmpeg_openmpt_module_destroy"];
+  _hxffmpeg_openmpt_module_set_position_seconds = Module["_hxffmpeg_openmpt_module_set_position_seconds"] = wasmExports["hxffmpeg_openmpt_module_set_position_seconds"];
+  _hxffmpeg_openmpt_get_library_version = Module["_hxffmpeg_openmpt_get_library_version"] = wasmExports["hxffmpeg_openmpt_get_library_version"];
+  _hxffmpeg_openmpt_get_core_version = Module["_hxffmpeg_openmpt_get_core_version"] = wasmExports["hxffmpeg_openmpt_get_core_version"];
+  __ZN16hxffmpeg_openmpt19get_library_versionEv = Module["__ZN16hxffmpeg_openmpt19get_library_versionEv"] = wasmExports["_ZN16hxffmpeg_openmpt19get_library_versionEv"];
+  __ZN16hxffmpeg_openmpt16get_core_versionEv = Module["__ZN16hxffmpeg_openmpt16get_core_versionEv"] = wasmExports["_ZN16hxffmpeg_openmpt16get_core_versionEv"];
+  _hxffmpeg_openmpt_get_string = Module["_hxffmpeg_openmpt_get_string"] = wasmExports["hxffmpeg_openmpt_get_string"];
+  __ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
+  _hxffmpeg_openmpt_get_supported_extensions = Module["_hxffmpeg_openmpt_get_supported_extensions"] = wasmExports["hxffmpeg_openmpt_get_supported_extensions"];
+  __ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
+  __ZN16hxffmpeg_openmpt9exceptionD1Ev = Module["__ZN16hxffmpeg_openmpt9exceptionD1Ev"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionD1Ev"];
+  _hxffmpeg_openmpt_log_func_default = Module["_hxffmpeg_openmpt_log_func_default"] = wasmExports["hxffmpeg_openmpt_log_func_default"];
+  _hxffmpeg_openmpt_log_func_silent = Module["_hxffmpeg_openmpt_log_func_silent"] = wasmExports["hxffmpeg_openmpt_log_func_silent"];
+  _hxffmpeg_openmpt_error_is_transient = Module["_hxffmpeg_openmpt_error_is_transient"] = wasmExports["hxffmpeg_openmpt_error_is_transient"];
+  _hxffmpeg_openmpt_error_string = Module["_hxffmpeg_openmpt_error_string"] = wasmExports["hxffmpeg_openmpt_error_string"];
+  _hxffmpeg_openmpt_error_func_default = Module["_hxffmpeg_openmpt_error_func_default"] = wasmExports["hxffmpeg_openmpt_error_func_default"];
+  _hxffmpeg_openmpt_error_func_log = Module["_hxffmpeg_openmpt_error_func_log"] = wasmExports["hxffmpeg_openmpt_error_func_log"];
+  _hxffmpeg_openmpt_error_func_store = Module["_hxffmpeg_openmpt_error_func_store"] = wasmExports["hxffmpeg_openmpt_error_func_store"];
+  _hxffmpeg_openmpt_error_func_ignore = Module["_hxffmpeg_openmpt_error_func_ignore"] = wasmExports["hxffmpeg_openmpt_error_func_ignore"];
+  _hxffmpeg_openmpt_error_func_errno = Module["_hxffmpeg_openmpt_error_func_errno"] = wasmExports["hxffmpeg_openmpt_error_func_errno"];
+  _hxffmpeg_openmpt_error_func_errno_userdata = Module["_hxffmpeg_openmpt_error_func_errno_userdata"] = wasmExports["hxffmpeg_openmpt_error_func_errno_userdata"];
+  _hxffmpeg_openmpt_could_open_probability = Module["_hxffmpeg_openmpt_could_open_probability"] = wasmExports["hxffmpeg_openmpt_could_open_probability"];
+  _hxffmpeg_openmpt_could_open_probability2 = Module["_hxffmpeg_openmpt_could_open_probability2"] = wasmExports["hxffmpeg_openmpt_could_open_probability2"];
+  _hxffmpeg_openmpt_could_open_propability = Module["_hxffmpeg_openmpt_could_open_propability"] = wasmExports["hxffmpeg_openmpt_could_open_propability"];
+  _hxffmpeg_openmpt_probe_file_header = Module["_hxffmpeg_openmpt_probe_file_header"] = wasmExports["hxffmpeg_openmpt_probe_file_header"];
+  _hxffmpeg_openmpt_probe_file_header_from_stream = Module["_hxffmpeg_openmpt_probe_file_header_from_stream"] = wasmExports["hxffmpeg_openmpt_probe_file_header_from_stream"];
+  _hxffmpeg_openmpt_module_create = Module["_hxffmpeg_openmpt_module_create"] = wasmExports["hxffmpeg_openmpt_module_create"];
+  _hxffmpeg_openmpt_module_create2 = Module["_hxffmpeg_openmpt_module_create2"] = wasmExports["hxffmpeg_openmpt_module_create2"];
+  _hxffmpeg_openmpt_module_create_from_memory = Module["_hxffmpeg_openmpt_module_create_from_memory"] = wasmExports["hxffmpeg_openmpt_module_create_from_memory"];
+  __ZN16hxffmpeg_openmpt9exceptionD2Ev = Module["__ZN16hxffmpeg_openmpt9exceptionD2Ev"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionD2Ev"];
+  _hxffmpeg_openmpt_module_set_log_func = Module["_hxffmpeg_openmpt_module_set_log_func"] = wasmExports["hxffmpeg_openmpt_module_set_log_func"];
+  _hxffmpeg_openmpt_module_set_error_func = Module["_hxffmpeg_openmpt_module_set_error_func"] = wasmExports["hxffmpeg_openmpt_module_set_error_func"];
+  _hxffmpeg_openmpt_module_error_get_last = Module["_hxffmpeg_openmpt_module_error_get_last"] = wasmExports["hxffmpeg_openmpt_module_error_get_last"];
+  _hxffmpeg_openmpt_module_error_get_last_message = Module["_hxffmpeg_openmpt_module_error_get_last_message"] = wasmExports["hxffmpeg_openmpt_module_error_get_last_message"];
+  _hxffmpeg_openmpt_module_error_set_last = Module["_hxffmpeg_openmpt_module_error_set_last"] = wasmExports["hxffmpeg_openmpt_module_error_set_last"];
+  _hxffmpeg_openmpt_module_error_clear = Module["_hxffmpeg_openmpt_module_error_clear"] = wasmExports["hxffmpeg_openmpt_module_error_clear"];
+  _hxffmpeg_openmpt_module_get_selected_subsong = Module["_hxffmpeg_openmpt_module_get_selected_subsong"] = wasmExports["hxffmpeg_openmpt_module_get_selected_subsong"];
+  _hxffmpeg_openmpt_module_get_restart_order = Module["_hxffmpeg_openmpt_module_get_restart_order"] = wasmExports["hxffmpeg_openmpt_module_get_restart_order"];
+  _hxffmpeg_openmpt_module_get_restart_row = Module["_hxffmpeg_openmpt_module_get_restart_row"] = wasmExports["hxffmpeg_openmpt_module_get_restart_row"];
+  _hxffmpeg_openmpt_module_set_repeat_count = Module["_hxffmpeg_openmpt_module_set_repeat_count"] = wasmExports["hxffmpeg_openmpt_module_set_repeat_count"];
+  _hxffmpeg_openmpt_module_get_repeat_count = Module["_hxffmpeg_openmpt_module_get_repeat_count"] = wasmExports["hxffmpeg_openmpt_module_get_repeat_count"];
+  _hxffmpeg_openmpt_module_get_time_at_position = Module["_hxffmpeg_openmpt_module_get_time_at_position"] = wasmExports["hxffmpeg_openmpt_module_get_time_at_position"];
+  _hxffmpeg_openmpt_module_set_position_order_row = Module["_hxffmpeg_openmpt_module_set_position_order_row"] = wasmExports["hxffmpeg_openmpt_module_set_position_order_row"];
+  _hxffmpeg_openmpt_module_get_render_param = Module["_hxffmpeg_openmpt_module_get_render_param"] = wasmExports["hxffmpeg_openmpt_module_get_render_param"];
+  _hxffmpeg_openmpt_module_set_render_param = Module["_hxffmpeg_openmpt_module_set_render_param"] = wasmExports["hxffmpeg_openmpt_module_set_render_param"];
+  _hxffmpeg_openmpt_module_read_mono = Module["_hxffmpeg_openmpt_module_read_mono"] = wasmExports["hxffmpeg_openmpt_module_read_mono"];
+  _hxffmpeg_openmpt_module_read_stereo = Module["_hxffmpeg_openmpt_module_read_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_stereo"];
+  _hxffmpeg_openmpt_module_read_quad = Module["_hxffmpeg_openmpt_module_read_quad"] = wasmExports["hxffmpeg_openmpt_module_read_quad"];
+  _hxffmpeg_openmpt_module_read_float_stereo = Module["_hxffmpeg_openmpt_module_read_float_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_float_stereo"];
+  _hxffmpeg_openmpt_module_read_float_quad = Module["_hxffmpeg_openmpt_module_read_float_quad"] = wasmExports["hxffmpeg_openmpt_module_read_float_quad"];
+  _hxffmpeg_openmpt_module_read_interleaved_stereo = Module["_hxffmpeg_openmpt_module_read_interleaved_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_interleaved_stereo"];
+  _hxffmpeg_openmpt_module_read_interleaved_quad = Module["_hxffmpeg_openmpt_module_read_interleaved_quad"] = wasmExports["hxffmpeg_openmpt_module_read_interleaved_quad"];
+  _hxffmpeg_openmpt_module_get_metadata_keys = Module["_hxffmpeg_openmpt_module_get_metadata_keys"] = wasmExports["hxffmpeg_openmpt_module_get_metadata_keys"];
+  _hxffmpeg_openmpt_module_get_current_estimated_bpm = Module["_hxffmpeg_openmpt_module_get_current_estimated_bpm"] = wasmExports["hxffmpeg_openmpt_module_get_current_estimated_bpm"];
+  _hxffmpeg_openmpt_module_get_current_speed = Module["_hxffmpeg_openmpt_module_get_current_speed"] = wasmExports["hxffmpeg_openmpt_module_get_current_speed"];
+  _hxffmpeg_openmpt_module_get_current_tempo = Module["_hxffmpeg_openmpt_module_get_current_tempo"] = wasmExports["hxffmpeg_openmpt_module_get_current_tempo"];
+  _hxffmpeg_openmpt_module_get_current_tempo2 = Module["_hxffmpeg_openmpt_module_get_current_tempo2"] = wasmExports["hxffmpeg_openmpt_module_get_current_tempo2"];
+  _hxffmpeg_openmpt_module_get_current_order = Module["_hxffmpeg_openmpt_module_get_current_order"] = wasmExports["hxffmpeg_openmpt_module_get_current_order"];
+  _hxffmpeg_openmpt_module_get_current_pattern = Module["_hxffmpeg_openmpt_module_get_current_pattern"] = wasmExports["hxffmpeg_openmpt_module_get_current_pattern"];
+  _hxffmpeg_openmpt_module_get_current_row = Module["_hxffmpeg_openmpt_module_get_current_row"] = wasmExports["hxffmpeg_openmpt_module_get_current_row"];
+  _hxffmpeg_openmpt_module_get_current_playing_channels = Module["_hxffmpeg_openmpt_module_get_current_playing_channels"] = wasmExports["hxffmpeg_openmpt_module_get_current_playing_channels"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_mono = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_mono"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_mono"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_left = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_left"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_left"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_right = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_right"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_right"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_rear_left = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_rear_left"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_rear_left"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_rear_right = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_rear_right"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_rear_right"];
+  _hxffmpeg_openmpt_module_get_num_channels = Module["_hxffmpeg_openmpt_module_get_num_channels"] = wasmExports["hxffmpeg_openmpt_module_get_num_channels"];
+  _hxffmpeg_openmpt_module_get_num_orders = Module["_hxffmpeg_openmpt_module_get_num_orders"] = wasmExports["hxffmpeg_openmpt_module_get_num_orders"];
+  _hxffmpeg_openmpt_module_get_num_patterns = Module["_hxffmpeg_openmpt_module_get_num_patterns"] = wasmExports["hxffmpeg_openmpt_module_get_num_patterns"];
+  _hxffmpeg_openmpt_module_get_num_instruments = Module["_hxffmpeg_openmpt_module_get_num_instruments"] = wasmExports["hxffmpeg_openmpt_module_get_num_instruments"];
+  _hxffmpeg_openmpt_module_get_num_samples = Module["_hxffmpeg_openmpt_module_get_num_samples"] = wasmExports["hxffmpeg_openmpt_module_get_num_samples"];
+  _hxffmpeg_openmpt_module_get_subsong_name = Module["_hxffmpeg_openmpt_module_get_subsong_name"] = wasmExports["hxffmpeg_openmpt_module_get_subsong_name"];
+  _hxffmpeg_openmpt_module_get_channel_name = Module["_hxffmpeg_openmpt_module_get_channel_name"] = wasmExports["hxffmpeg_openmpt_module_get_channel_name"];
+  _hxffmpeg_openmpt_module_get_order_name = Module["_hxffmpeg_openmpt_module_get_order_name"] = wasmExports["hxffmpeg_openmpt_module_get_order_name"];
+  _hxffmpeg_openmpt_module_get_pattern_name = Module["_hxffmpeg_openmpt_module_get_pattern_name"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_name"];
+  _hxffmpeg_openmpt_module_get_instrument_name = Module["_hxffmpeg_openmpt_module_get_instrument_name"] = wasmExports["hxffmpeg_openmpt_module_get_instrument_name"];
+  _hxffmpeg_openmpt_module_get_sample_name = Module["_hxffmpeg_openmpt_module_get_sample_name"] = wasmExports["hxffmpeg_openmpt_module_get_sample_name"];
+  _hxffmpeg_openmpt_module_get_order_pattern = Module["_hxffmpeg_openmpt_module_get_order_pattern"] = wasmExports["hxffmpeg_openmpt_module_get_order_pattern"];
+  _hxffmpeg_openmpt_module_is_order_skip_entry = Module["_hxffmpeg_openmpt_module_is_order_skip_entry"] = wasmExports["hxffmpeg_openmpt_module_is_order_skip_entry"];
+  _hxffmpeg_openmpt_module_is_pattern_skip_item = Module["_hxffmpeg_openmpt_module_is_pattern_skip_item"] = wasmExports["hxffmpeg_openmpt_module_is_pattern_skip_item"];
+  _hxffmpeg_openmpt_module_is_order_stop_entry = Module["_hxffmpeg_openmpt_module_is_order_stop_entry"] = wasmExports["hxffmpeg_openmpt_module_is_order_stop_entry"];
+  _hxffmpeg_openmpt_module_is_pattern_stop_item = Module["_hxffmpeg_openmpt_module_is_pattern_stop_item"] = wasmExports["hxffmpeg_openmpt_module_is_pattern_stop_item"];
+  _hxffmpeg_openmpt_module_get_pattern_num_rows = Module["_hxffmpeg_openmpt_module_get_pattern_num_rows"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_num_rows"];
+  _hxffmpeg_openmpt_module_get_pattern_rows_per_beat = Module["_hxffmpeg_openmpt_module_get_pattern_rows_per_beat"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_rows_per_beat"];
+  _hxffmpeg_openmpt_module_get_pattern_rows_per_measure = Module["_hxffmpeg_openmpt_module_get_pattern_rows_per_measure"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_rows_per_measure"];
+  _hxffmpeg_openmpt_module_get_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_get_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_row_channel_command"];
+  _hxffmpeg_openmpt_module_format_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_format_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_format_pattern_row_channel_command"];
+  _hxffmpeg_openmpt_module_highlight_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_highlight_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_highlight_pattern_row_channel_command"];
+  _hxffmpeg_openmpt_module_format_pattern_row_channel = Module["_hxffmpeg_openmpt_module_format_pattern_row_channel"] = wasmExports["hxffmpeg_openmpt_module_format_pattern_row_channel"];
+  _hxffmpeg_openmpt_module_highlight_pattern_row_channel = Module["_hxffmpeg_openmpt_module_highlight_pattern_row_channel"] = wasmExports["hxffmpeg_openmpt_module_highlight_pattern_row_channel"];
+  _hxffmpeg_openmpt_module_get_ctls = Module["_hxffmpeg_openmpt_module_get_ctls"] = wasmExports["hxffmpeg_openmpt_module_get_ctls"];
+  _hxffmpeg_openmpt_module_ctl_get = Module["_hxffmpeg_openmpt_module_ctl_get"] = wasmExports["hxffmpeg_openmpt_module_ctl_get"];
+  _hxffmpeg_openmpt_module_ctl_get_boolean = Module["_hxffmpeg_openmpt_module_ctl_get_boolean"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_boolean"];
+  _hxffmpeg_openmpt_module_ctl_get_integer = Module["_hxffmpeg_openmpt_module_ctl_get_integer"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_integer"];
+  _hxffmpeg_openmpt_module_ctl_get_floatingpoint = Module["_hxffmpeg_openmpt_module_ctl_get_floatingpoint"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_floatingpoint"];
+  _hxffmpeg_openmpt_module_ctl_get_text = Module["_hxffmpeg_openmpt_module_ctl_get_text"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_text"];
+  _hxffmpeg_openmpt_module_ctl_set = Module["_hxffmpeg_openmpt_module_ctl_set"] = wasmExports["hxffmpeg_openmpt_module_ctl_set"];
+  _hxffmpeg_openmpt_module_ctl_set_boolean = Module["_hxffmpeg_openmpt_module_ctl_set_boolean"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_boolean"];
+  _hxffmpeg_openmpt_module_ctl_set_integer = Module["_hxffmpeg_openmpt_module_ctl_set_integer"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_integer"];
+  _hxffmpeg_openmpt_module_ctl_set_floatingpoint = Module["_hxffmpeg_openmpt_module_ctl_set_floatingpoint"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_floatingpoint"];
+  _hxffmpeg_openmpt_module_ctl_set_text = Module["_hxffmpeg_openmpt_module_ctl_set_text"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_text"];
+  _hxffmpeg_openmpt_module_ext_create = Module["_hxffmpeg_openmpt_module_ext_create"] = wasmExports["hxffmpeg_openmpt_module_ext_create"];
+  _hxffmpeg_openmpt_module_ext_create_from_memory = Module["_hxffmpeg_openmpt_module_ext_create_from_memory"] = wasmExports["hxffmpeg_openmpt_module_ext_create_from_memory"];
+  _hxffmpeg_openmpt_module_ext_destroy = Module["_hxffmpeg_openmpt_module_ext_destroy"] = wasmExports["hxffmpeg_openmpt_module_ext_destroy"];
+  _hxffmpeg_openmpt_module_ext_get_module = Module["_hxffmpeg_openmpt_module_ext_get_module"] = wasmExports["hxffmpeg_openmpt_module_ext_get_module"];
+  _hxffmpeg_openmpt_module_ext_get_interface = Module["_hxffmpeg_openmpt_module_ext_get_interface"] = wasmExports["hxffmpeg_openmpt_module_ext_get_interface"];
+  __ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
+  __ZNK16hxffmpeg_openmpt9exception4whatEv = Module["__ZNK16hxffmpeg_openmpt9exception4whatEv"] = wasmExports["_ZNK16hxffmpeg_openmpt9exception4whatEv"];
+  __ZN16hxffmpeg_openmpt9exceptionC2ERKS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionC2ERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC2ERKS0_"];
+  __ZN16hxffmpeg_openmpt9exceptionC2EOS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionC2EOS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC2EOS0_"];
+  __ZN16hxffmpeg_openmpt9exceptionaSERKS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionaSERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionaSERKS0_"];
+  __ZN16hxffmpeg_openmpt9exceptionaSEOS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionaSEOS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionaSEOS0_"];
+  __ZN16hxffmpeg_openmpt9exceptionD0Ev = Module["__ZN16hxffmpeg_openmpt9exceptionD0Ev"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionD0Ev"];
+  __ZN16hxffmpeg_openmpt24get_supported_extensionsEv = Module["__ZN16hxffmpeg_openmpt24get_supported_extensionsEv"] = wasmExports["_ZN16hxffmpeg_openmpt24get_supported_extensionsEv"];
+  __ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE"];
+  __ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE = Module["__ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE"];
+  __ZN16hxffmpeg_openmpt22could_open_probabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE = Module["__ZN16hxffmpeg_openmpt22could_open_probabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE"] = wasmExports["_ZN16hxffmpeg_openmpt22could_open_probabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE"];
+  __ZN16hxffmpeg_openmpt22could_open_propabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE = Module["__ZN16hxffmpeg_openmpt22could_open_propabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE"] = wasmExports["_ZN16hxffmpeg_openmpt22could_open_propabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE"];
+  __ZN16hxffmpeg_openmpt38probe_file_header_get_recommended_sizeEv = Module["__ZN16hxffmpeg_openmpt38probe_file_header_get_recommended_sizeEv"] = wasmExports["_ZN16hxffmpeg_openmpt38probe_file_header_get_recommended_sizeEv"];
+  __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytemy = Module["__ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytemy"] = wasmExports["_ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytemy"];
+  __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhmy = Module["__ZN16hxffmpeg_openmpt17probe_file_headerEyPKhmy"] = wasmExports["_ZN16hxffmpeg_openmpt17probe_file_headerEyPKhmy"];
+  __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem = Module["__ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem"] = wasmExports["_ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem"];
+  __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm = Module["__ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm"] = wasmExports["_ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm"];
+  __ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE = Module["__ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleD2Ev = Module["__ZN16hxffmpeg_openmpt6moduleD2Ev"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleD2Ev"];
+  __ZN16hxffmpeg_openmpt6moduleD0Ev = Module["__ZN16hxffmpeg_openmpt6moduleD0Ev"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleD0Ev"];
+  __ZN16hxffmpeg_openmpt6moduleD1Ev = Module["__ZN16hxffmpeg_openmpt6moduleD1Ev"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleD1Ev"];
+  __ZN16hxffmpeg_openmpt6module14select_subsongEi = Module["__ZN16hxffmpeg_openmpt6module14select_subsongEi"] = wasmExports["_ZN16hxffmpeg_openmpt6module14select_subsongEi"];
+  __ZNK16hxffmpeg_openmpt6module20get_selected_subsongEv = Module["__ZNK16hxffmpeg_openmpt6module20get_selected_subsongEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module20get_selected_subsongEv"];
+  __ZNK16hxffmpeg_openmpt6module17get_restart_orderEi = Module["__ZNK16hxffmpeg_openmpt6module17get_restart_orderEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_restart_orderEi"];
+  __ZNK16hxffmpeg_openmpt6module15get_restart_rowEi = Module["__ZNK16hxffmpeg_openmpt6module15get_restart_rowEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module15get_restart_rowEi"];
+  __ZN16hxffmpeg_openmpt6module16set_repeat_countEi = Module["__ZN16hxffmpeg_openmpt6module16set_repeat_countEi"] = wasmExports["_ZN16hxffmpeg_openmpt6module16set_repeat_countEi"];
+  __ZNK16hxffmpeg_openmpt6module16get_repeat_countEv = Module["__ZNK16hxffmpeg_openmpt6module16get_repeat_countEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module16get_repeat_countEv"];
+  __ZNK16hxffmpeg_openmpt6module20get_duration_secondsEv = Module["__ZNK16hxffmpeg_openmpt6module20get_duration_secondsEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module20get_duration_secondsEv"];
+  __ZNK16hxffmpeg_openmpt6module20get_time_at_positionEii = Module["__ZNK16hxffmpeg_openmpt6module20get_time_at_positionEii"] = wasmExports["_ZNK16hxffmpeg_openmpt6module20get_time_at_positionEii"];
+  __ZN16hxffmpeg_openmpt6module20set_position_secondsEd = Module["__ZN16hxffmpeg_openmpt6module20set_position_secondsEd"] = wasmExports["_ZN16hxffmpeg_openmpt6module20set_position_secondsEd"];
+  __ZNK16hxffmpeg_openmpt6module20get_position_secondsEv = Module["__ZNK16hxffmpeg_openmpt6module20get_position_secondsEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module20get_position_secondsEv"];
+  __ZN16hxffmpeg_openmpt6module22set_position_order_rowEii = Module["__ZN16hxffmpeg_openmpt6module22set_position_order_rowEii"] = wasmExports["_ZN16hxffmpeg_openmpt6module22set_position_order_rowEii"];
+  __ZNK16hxffmpeg_openmpt6module16get_render_paramEi = Module["__ZNK16hxffmpeg_openmpt6module16get_render_paramEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module16get_render_paramEi"];
+  __ZN16hxffmpeg_openmpt6module16set_render_paramEii = Module["__ZN16hxffmpeg_openmpt6module16set_render_paramEii"] = wasmExports["_ZN16hxffmpeg_openmpt6module16set_render_paramEii"];
+  __ZN16hxffmpeg_openmpt6module4readEimPs = Module["__ZN16hxffmpeg_openmpt6module4readEimPs"] = wasmExports["_ZN16hxffmpeg_openmpt6module4readEimPs"];
+  __ZN16hxffmpeg_openmpt6module4readEimPsS1_ = Module["__ZN16hxffmpeg_openmpt6module4readEimPsS1_"] = wasmExports["_ZN16hxffmpeg_openmpt6module4readEimPsS1_"];
+  __ZN16hxffmpeg_openmpt6module4readEimPsS1_S1_S1_ = Module["__ZN16hxffmpeg_openmpt6module4readEimPsS1_S1_S1_"] = wasmExports["_ZN16hxffmpeg_openmpt6module4readEimPsS1_S1_S1_"];
+  __ZN16hxffmpeg_openmpt6module4readEimPf = Module["__ZN16hxffmpeg_openmpt6module4readEimPf"] = wasmExports["_ZN16hxffmpeg_openmpt6module4readEimPf"];
+  __ZN16hxffmpeg_openmpt6module4readEimPfS1_ = Module["__ZN16hxffmpeg_openmpt6module4readEimPfS1_"] = wasmExports["_ZN16hxffmpeg_openmpt6module4readEimPfS1_"];
+  __ZN16hxffmpeg_openmpt6module4readEimPfS1_S1_S1_ = Module["__ZN16hxffmpeg_openmpt6module4readEimPfS1_S1_S1_"] = wasmExports["_ZN16hxffmpeg_openmpt6module4readEimPfS1_S1_S1_"];
+  __ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPs = Module["__ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPs"] = wasmExports["_ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPs"];
+  __ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPs = Module["__ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPs"] = wasmExports["_ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPs"];
+  __ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPf = Module["__ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPf"] = wasmExports["_ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPf"];
+  __ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPf = Module["__ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPf"] = wasmExports["_ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPf"];
+  __ZNK16hxffmpeg_openmpt6module17get_metadata_keysEv = Module["__ZNK16hxffmpeg_openmpt6module17get_metadata_keysEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_metadata_keysEv"];
+  __ZNK16hxffmpeg_openmpt6module12get_metadataERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZNK16hxffmpeg_openmpt6module12get_metadataERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZNK16hxffmpeg_openmpt6module12get_metadataERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
+  __ZNK16hxffmpeg_openmpt6module25get_current_estimated_bpmEv = Module["__ZNK16hxffmpeg_openmpt6module25get_current_estimated_bpmEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module25get_current_estimated_bpmEv"];
+  __ZNK16hxffmpeg_openmpt6module17get_current_speedEv = Module["__ZNK16hxffmpeg_openmpt6module17get_current_speedEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_current_speedEv"];
+  __ZNK16hxffmpeg_openmpt6module17get_current_tempoEv = Module["__ZNK16hxffmpeg_openmpt6module17get_current_tempoEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_current_tempoEv"];
+  __ZNK16hxffmpeg_openmpt6module18get_current_tempo2Ev = Module["__ZNK16hxffmpeg_openmpt6module18get_current_tempo2Ev"] = wasmExports["_ZNK16hxffmpeg_openmpt6module18get_current_tempo2Ev"];
+  __ZNK16hxffmpeg_openmpt6module17get_current_orderEv = Module["__ZNK16hxffmpeg_openmpt6module17get_current_orderEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_current_orderEv"];
+  __ZNK16hxffmpeg_openmpt6module19get_current_patternEv = Module["__ZNK16hxffmpeg_openmpt6module19get_current_patternEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module19get_current_patternEv"];
+  __ZNK16hxffmpeg_openmpt6module15get_current_rowEv = Module["__ZNK16hxffmpeg_openmpt6module15get_current_rowEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module15get_current_rowEv"];
+  __ZNK16hxffmpeg_openmpt6module28get_current_playing_channelsEv = Module["__ZNK16hxffmpeg_openmpt6module28get_current_playing_channelsEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module28get_current_playing_channelsEv"];
+  __ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_monoEi = Module["__ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_monoEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_monoEi"];
+  __ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_leftEi = Module["__ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_leftEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_leftEi"];
+  __ZNK16hxffmpeg_openmpt6module28get_current_channel_vu_rightEi = Module["__ZNK16hxffmpeg_openmpt6module28get_current_channel_vu_rightEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module28get_current_channel_vu_rightEi"];
+  __ZNK16hxffmpeg_openmpt6module32get_current_channel_vu_rear_leftEi = Module["__ZNK16hxffmpeg_openmpt6module32get_current_channel_vu_rear_leftEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module32get_current_channel_vu_rear_leftEi"];
+  __ZNK16hxffmpeg_openmpt6module33get_current_channel_vu_rear_rightEi = Module["__ZNK16hxffmpeg_openmpt6module33get_current_channel_vu_rear_rightEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module33get_current_channel_vu_rear_rightEi"];
+  __ZNK16hxffmpeg_openmpt6module16get_num_subsongsEv = Module["__ZNK16hxffmpeg_openmpt6module16get_num_subsongsEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module16get_num_subsongsEv"];
+  __ZNK16hxffmpeg_openmpt6module16get_num_channelsEv = Module["__ZNK16hxffmpeg_openmpt6module16get_num_channelsEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module16get_num_channelsEv"];
+  __ZNK16hxffmpeg_openmpt6module14get_num_ordersEv = Module["__ZNK16hxffmpeg_openmpt6module14get_num_ordersEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module14get_num_ordersEv"];
+  __ZNK16hxffmpeg_openmpt6module16get_num_patternsEv = Module["__ZNK16hxffmpeg_openmpt6module16get_num_patternsEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module16get_num_patternsEv"];
+  __ZNK16hxffmpeg_openmpt6module19get_num_instrumentsEv = Module["__ZNK16hxffmpeg_openmpt6module19get_num_instrumentsEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module19get_num_instrumentsEv"];
+  __ZNK16hxffmpeg_openmpt6module15get_num_samplesEv = Module["__ZNK16hxffmpeg_openmpt6module15get_num_samplesEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module15get_num_samplesEv"];
+  __ZNK16hxffmpeg_openmpt6module17get_subsong_namesEv = Module["__ZNK16hxffmpeg_openmpt6module17get_subsong_namesEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_subsong_namesEv"];
+  __ZNK16hxffmpeg_openmpt6module17get_channel_namesEv = Module["__ZNK16hxffmpeg_openmpt6module17get_channel_namesEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_channel_namesEv"];
+  __ZNK16hxffmpeg_openmpt6module15get_order_namesEv = Module["__ZNK16hxffmpeg_openmpt6module15get_order_namesEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module15get_order_namesEv"];
+  __ZNK16hxffmpeg_openmpt6module17get_pattern_namesEv = Module["__ZNK16hxffmpeg_openmpt6module17get_pattern_namesEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_pattern_namesEv"];
+  __ZNK16hxffmpeg_openmpt6module20get_instrument_namesEv = Module["__ZNK16hxffmpeg_openmpt6module20get_instrument_namesEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module20get_instrument_namesEv"];
+  __ZNK16hxffmpeg_openmpt6module16get_sample_namesEv = Module["__ZNK16hxffmpeg_openmpt6module16get_sample_namesEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module16get_sample_namesEv"];
+  __ZNK16hxffmpeg_openmpt6module17get_order_patternEi = Module["__ZNK16hxffmpeg_openmpt6module17get_order_patternEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module17get_order_patternEi"];
+  __ZNK16hxffmpeg_openmpt6module19is_order_skip_entryEi = Module["__ZNK16hxffmpeg_openmpt6module19is_order_skip_entryEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module19is_order_skip_entryEi"];
+  __ZNK16hxffmpeg_openmpt6module20is_pattern_skip_itemEi = Module["__ZNK16hxffmpeg_openmpt6module20is_pattern_skip_itemEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module20is_pattern_skip_itemEi"];
+  __ZNK16hxffmpeg_openmpt6module19is_order_stop_entryEi = Module["__ZNK16hxffmpeg_openmpt6module19is_order_stop_entryEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module19is_order_stop_entryEi"];
+  __ZNK16hxffmpeg_openmpt6module20is_pattern_stop_itemEi = Module["__ZNK16hxffmpeg_openmpt6module20is_pattern_stop_itemEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module20is_pattern_stop_itemEi"];
+  __ZNK16hxffmpeg_openmpt6module20get_pattern_num_rowsEi = Module["__ZNK16hxffmpeg_openmpt6module20get_pattern_num_rowsEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module20get_pattern_num_rowsEi"];
+  __ZNK16hxffmpeg_openmpt6module25get_pattern_rows_per_beatEi = Module["__ZNK16hxffmpeg_openmpt6module25get_pattern_rows_per_beatEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module25get_pattern_rows_per_beatEi"];
+  __ZNK16hxffmpeg_openmpt6module28get_pattern_rows_per_measureEi = Module["__ZNK16hxffmpeg_openmpt6module28get_pattern_rows_per_measureEi"] = wasmExports["_ZNK16hxffmpeg_openmpt6module28get_pattern_rows_per_measureEi"];
+  __ZNK16hxffmpeg_openmpt6module31get_pattern_row_channel_commandEiiii = Module["__ZNK16hxffmpeg_openmpt6module31get_pattern_row_channel_commandEiiii"] = wasmExports["_ZNK16hxffmpeg_openmpt6module31get_pattern_row_channel_commandEiiii"];
+  __ZNK16hxffmpeg_openmpt6module34format_pattern_row_channel_commandEiiii = Module["__ZNK16hxffmpeg_openmpt6module34format_pattern_row_channel_commandEiiii"] = wasmExports["_ZNK16hxffmpeg_openmpt6module34format_pattern_row_channel_commandEiiii"];
+  __ZNK16hxffmpeg_openmpt6module37highlight_pattern_row_channel_commandEiiii = Module["__ZNK16hxffmpeg_openmpt6module37highlight_pattern_row_channel_commandEiiii"] = wasmExports["_ZNK16hxffmpeg_openmpt6module37highlight_pattern_row_channel_commandEiiii"];
+  __ZNK16hxffmpeg_openmpt6module26format_pattern_row_channelEiiimb = Module["__ZNK16hxffmpeg_openmpt6module26format_pattern_row_channelEiiimb"] = wasmExports["_ZNK16hxffmpeg_openmpt6module26format_pattern_row_channelEiiimb"];
+  __ZNK16hxffmpeg_openmpt6module29highlight_pattern_row_channelEiiimb = Module["__ZNK16hxffmpeg_openmpt6module29highlight_pattern_row_channelEiiimb"] = wasmExports["_ZNK16hxffmpeg_openmpt6module29highlight_pattern_row_channelEiiimb"];
+  __ZNK16hxffmpeg_openmpt6module8get_ctlsEv = Module["__ZNK16hxffmpeg_openmpt6module8get_ctlsEv"] = wasmExports["_ZNK16hxffmpeg_openmpt6module8get_ctlsEv"];
+  __ZNK16hxffmpeg_openmpt6module7ctl_getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZNK16hxffmpeg_openmpt6module7ctl_getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZNK16hxffmpeg_openmpt6module7ctl_getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
+  __ZNK16hxffmpeg_openmpt6module15ctl_get_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE = Module["__ZNK16hxffmpeg_openmpt6module15ctl_get_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE"] = wasmExports["_ZNK16hxffmpeg_openmpt6module15ctl_get_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE"];
+  __ZNK16hxffmpeg_openmpt6module15ctl_get_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE = Module["__ZNK16hxffmpeg_openmpt6module15ctl_get_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE"] = wasmExports["_ZNK16hxffmpeg_openmpt6module15ctl_get_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE"];
+  __ZNK16hxffmpeg_openmpt6module21ctl_get_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE = Module["__ZNK16hxffmpeg_openmpt6module21ctl_get_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE"] = wasmExports["_ZNK16hxffmpeg_openmpt6module21ctl_get_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE"];
+  __ZNK16hxffmpeg_openmpt6module12ctl_get_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE = Module["__ZNK16hxffmpeg_openmpt6module12ctl_get_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE"] = wasmExports["_ZNK16hxffmpeg_openmpt6module12ctl_get_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE"];
+  __ZN16hxffmpeg_openmpt6module7ctl_setERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_ = Module["__ZN16hxffmpeg_openmpt6module7ctl_setERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_"] = wasmExports["_ZN16hxffmpeg_openmpt6module7ctl_setERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_"];
+  __ZN16hxffmpeg_openmpt6module15ctl_set_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEb = Module["__ZN16hxffmpeg_openmpt6module15ctl_set_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEb"] = wasmExports["_ZN16hxffmpeg_openmpt6module15ctl_set_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEb"];
+  __ZN16hxffmpeg_openmpt6module15ctl_set_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEx = Module["__ZN16hxffmpeg_openmpt6module15ctl_set_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEx"] = wasmExports["_ZN16hxffmpeg_openmpt6module15ctl_set_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEx"];
+  __ZN16hxffmpeg_openmpt6module21ctl_set_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEd = Module["__ZN16hxffmpeg_openmpt6module21ctl_set_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEd"] = wasmExports["_ZN16hxffmpeg_openmpt6module21ctl_set_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEd"];
+  __ZN16hxffmpeg_openmpt6module12ctl_set_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEES5_ = Module["__ZN16hxffmpeg_openmpt6module12ctl_set_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEES5_"] = wasmExports["_ZN16hxffmpeg_openmpt6module12ctl_set_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEES5_"];
+  __ZN16hxffmpeg_openmpt10module_extC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extD2Ev = Module["__ZN16hxffmpeg_openmpt10module_extD2Ev"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extD2Ev"];
+  __ZN16hxffmpeg_openmpt10module_extD0Ev = Module["__ZN16hxffmpeg_openmpt10module_extD0Ev"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extD0Ev"];
+  __ZN16hxffmpeg_openmpt10module_extD1Ev = Module["__ZN16hxffmpeg_openmpt10module_extD1Ev"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extD1Ev"];
+  __ZN16hxffmpeg_openmpt10module_extC2ERKS0_ = Module["__ZN16hxffmpeg_openmpt10module_extC2ERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC2ERKS0_"];
+  __ZN16hxffmpeg_openmpt10module_extaSERKS0_ = Module["__ZN16hxffmpeg_openmpt10module_extaSERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extaSERKS0_"];
+  __ZN16hxffmpeg_openmpt10module_ext13get_interfaceERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt10module_ext13get_interfaceERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_ext13get_interfaceERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE"];
+  __ZN16hxffmpeg_openmpt10module_extC1ERKS0_ = Module["__ZN16hxffmpeg_openmpt10module_extC1ERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1ERKS0_"];
+  __ZN16hxffmpeg_openmpt10module_extC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt10module_extC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt10module_extC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE"];
+  __ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"];
+  __ZN16hxffmpeg_openmpt9exceptionC1EOS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionC1EOS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC1EOS0_"];
+  __ZN16hxffmpeg_openmpt9exceptionC1ERKS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionC1ERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC1ERKS0_"];
   _emwgpuCreateBindGroup = wasmExports["emwgpuCreateBindGroup"];
   _emwgpuCreateBindGroupLayout = wasmExports["emwgpuCreateBindGroupLayout"];
   _emwgpuCreateCommandBuffer = wasmExports["emwgpuCreateCommandBuffer"];
@@ -14494,7 +14850,6 @@ function assignWasmExports(wasmExports) {
   __emscripten_run_js_on_main_thread = wasmExports["_emscripten_run_js_on_main_thread"];
   __emscripten_thread_free_data = wasmExports["_emscripten_thread_free_data"];
   __emscripten_thread_exit = wasmExports["_emscripten_thread_exit"];
-  _strndup = Module["_strndup"] = wasmExports["strndup"];
   __emscripten_check_mailbox = wasmExports["_emscripten_check_mailbox"];
   _memalign = wasmExports["memalign"];
   __ZdaPvm = Module["__ZdaPvm"] = wasmExports["_ZdaPvm"];
@@ -14552,6 +14907,7 @@ function assignWasmExports(wasmExports) {
   _wasmfs_create_file = wasmExports["wasmfs_create_file"];
   _wasmfs_unmount = wasmExports["wasmfs_unmount"];
   __indirect_function_table = wasmTable = wasmExports["__indirect_function_table"];
+  _ff_h264_cabac_tables = Module["_ff_h264_cabac_tables"] = (wasmExports["ff_h264_cabac_tables"].value) >>> 0;
 }
 
 var wasmImports;
@@ -14561,6 +14917,7 @@ function assignWasmImports() {
     /** @export */ __assert_fail: ___assert_fail,
     /** @export */ __call_sighandler: ___call_sighandler,
     /** @export */ __pthread_create_js: ___pthread_create_js,
+    /** @export */ __syscall_getuid32: ___syscall_getuid32,
     /** @export */ __syscall_uname: ___syscall_uname,
     /** @export */ _abort_js: __abort_js,
     /** @export */ _embind_register_bigint: __embind_register_bigint,
@@ -15090,32 +15447,7 @@ function assignWasmImports() {
     /** @export */ glVertexAttribPointer: _glVertexAttribPointer,
     /** @export */ glViewport: _glViewport,
     /** @export */ hx_emscripten_exe_path,
-    /** @export */ hxemvideo_copy_frame_webgpu,
-    /** @export */ hxemvideo_create,
-    /** @export */ hxemvideo_dispose,
-    /** @export */ hxemvideo_get_current_time,
-    /** @export */ hxemvideo_get_duration,
-    /** @export */ hxemvideo_get_ended,
-    /** @export */ hxemvideo_get_error_message,
-    /** @export */ hxemvideo_get_paused,
-    /** @export */ hxemvideo_get_playback_rate,
-    /** @export */ hxemvideo_get_ranges_length,
-    /** @export */ hxemvideo_get_video_height,
-    /** @export */ hxemvideo_get_video_width,
-    /** @export */ hxemvideo_has_webgpu,
-    /** @export */ hxemvideo_pause,
-    /** @export */ hxemvideo_play,
-    /** @export */ hxemvideo_poll_event,
-    /** @export */ hxemvideo_read_frame,
-    /** @export */ hxemvideo_resume,
-    /** @export */ hxemvideo_set_current_time,
-    /** @export */ hxemvideo_set_loop,
-    /** @export */ hxemvideo_set_playback_rate,
-    /** @export */ hxemvideo_set_src_file,
-    /** @export */ hxemvideo_set_src_memory,
-    /** @export */ hxemvideo_set_src_url,
-    /** @export */ hxemvideo_set_volume,
-    /** @export */ hxemvideo_stop,
+    /** @export */ hxffmpeg_resolve_url,
     /** @export */ lime_init_browser_clipboard,
     /** @export */ lime_read_browser_clipboard,
     /** @export */ lime_write_browser_clipboard,
@@ -15126,6 +15458,28 @@ function assignWasmImports() {
     /** @export */ se_get_renderer_option,
     /** @export */ se_save_renderer_option,
     /** @export */ shadow_web_touch_detected,
+    /** @export */ web_audio_available,
+    /** @export */ web_audio_configure,
+    /** @export */ web_audio_decode,
+    /** @export */ web_audio_dispose,
+    /** @export */ web_audio_flush,
+    /** @export */ web_audio_peek,
+    /** @export */ web_audio_pending,
+    /** @export */ web_audio_reset,
+    /** @export */ web_audio_state,
+    /** @export */ web_audio_take,
+    /** @export */ web_video_available_js,
+    /** @export */ web_video_configure,
+    /** @export */ web_video_decode,
+    /** @export */ web_video_dispose,
+    /** @export */ web_video_first_timestamp,
+    /** @export */ web_video_flush,
+    /** @export */ web_video_pending,
+    /** @export */ web_video_read,
+    /** @export */ web_video_reset,
+    /** @export */ web_video_select,
+    /** @export */ web_video_state,
+    /** @export */ web_video_upload,
     /** @export */ wgpuAdapterGetFeatures: _wgpuAdapterGetFeatures,
     /** @export */ wgpuAdapterGetLimits: _wgpuAdapterGetLimits,
     /** @export */ wgpuCommandEncoderBeginComputePass: _wgpuCommandEncoderBeginComputePass,
@@ -15202,7 +15556,6 @@ function applySignatureConversions(wasmExports) {
   wasmExports["emscripten_builtin_memalign"] = makeWrapper_ppp(origExports["emscripten_builtin_memalign"]);
   wasmExports["emscripten_builtin_malloc"] = makeWrapper_pp(origExports["emscripten_builtin_malloc"]);
   wasmExports["__libc_malloc"] = makeWrapper_pp(origExports["__libc_malloc"]);
-  wasmExports["strndup"] = makeWrapper_ppp(origExports["strndup"]);
   wasmExports["memalign"] = makeWrapper_ppp(origExports["memalign"]);
   wasmExports["__libc_calloc"] = makeWrapper_ppp(origExports["__libc_calloc"]);
   wasmExports["__libc_realloc"] = makeWrapper_ppp(origExports["__libc_realloc"]);
