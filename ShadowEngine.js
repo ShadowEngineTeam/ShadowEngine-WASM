@@ -1450,7 +1450,7 @@ var UTF8ToString_cache = {};
   ptr >>>= 0;
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 11477002;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 11477578;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -1593,7 +1593,7 @@ var AsciiToString_cache = {};
 var AsciiToString = ptr => {
   ptr >>>= 0;
   var origPtr = ptr;
-  var useCache = ptr >= 1024 && ptr < 11477002;
+  var useCache = ptr >= 1024 && ptr < 11477578;
   if (useCache) {
     var rtn = AsciiToString_cache[origPtr];
     if (rtn != null) {
@@ -12188,10 +12188,10 @@ Module["FS_createDataFile"] = FS_createDataFile;
 var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data, _emscripten_get_screen_size, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _environ_get, _environ_sizes_get, _getaddrinfo, _getnameinfo ];
 
 var ASM_CONSTS = {
-  19791212: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
-  19791289: () => Module["limeOPFS"] ? 1 : 0,
-  19791328: () => Module["limeIDB"] ? 1 : 0,
-  19791366: $0 => {
+  19791980: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
+  19792057: () => Module["limeOPFS"] ? 1 : 0,
+  19792096: () => Module["limeIDB"] ? 1 : 0,
+  19792134: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -12199,7 +12199,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  19791581: () => {
+  19792349: () => {
     if (typeof (Module["SDL3"]) === "undefined") {
       Module["SDL3"] = {};
     }
@@ -12215,7 +12215,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  19791895: ($0, $1, $2, $3) => {
+  19792663: ($0, $1, $2, $3) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -12246,7 +12246,7 @@ var ASM_CONSTS = {
     SDL3.ctx.putImageData(SDL3.image, 0, 0);
     return true;
   },
-  19792644: () => {
+  19793412: () => {
     var SDL3 = Module["SDL3"];
     SDL3["mouse_x"] = 0;
     SDL3["mouse_y"] = 0;
@@ -12272,7 +12272,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  19793332: ($0, $1, $2, $3, $4) => {
+  19794100: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -12293,20 +12293,20 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  19793990: $0 => {
+  19794758: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  19794073: () => {
+  19794841: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  19794142: () => Module["SDL3"]["mouse_x"],
-  19794180: () => Module["SDL3"]["mouse_y"],
-  19794218: $0 => Module["SDL3"]["mouse_buttons"][$0],
-  19794266: $0 => {
+  19794910: () => Module["SDL3"]["mouse_x"],
+  19794948: () => Module["SDL3"]["mouse_y"],
+  19794986: $0 => Module["SDL3"]["mouse_buttons"][$0],
+  19795034: $0 => {
     var data = $0;
     if (document.sdlEventHandlerLockKeysCheck) {
       document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
@@ -12318,10 +12318,10 @@ var ASM_CONSTS = {
     };
     document.addEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  19794820: () => {
+  19795588: () => {
     document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  19794904: $0 => {
+  19795672: $0 => {
     var target = document;
     if (target) {
       target.sdlEventHandlerMouseButtonUpGlobal = function(event) {
@@ -12335,7 +12335,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
     }
   },
-  19795265: $0 => {
+  19796033: $0 => {
     var SDL3 = Module["SDL3"];
     if (SDL3.makePointerEventCStruct === undefined) {
       SDL3.makePointerEventCStruct = function(left, top, event) {
@@ -12373,7 +12373,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  19796257: $0 => {
+  19797025: $0 => {
     var id = UTF8ToString($0);
     try {
       var canvas = document.querySelector(id);
@@ -12383,23 +12383,23 @@ var ASM_CONSTS = {
     } catch (e) {}
     return false;
   },
-  19796423: () => document.hasFocus(),
-  19796455: () => {
+  19797191: () => document.hasFocus(),
+  19797223: () => {
     var target = document;
     if (target) {
       target.removeEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
       target.sdlEventHandlerMouseButtonUpGlobal = undefined;
     }
   },
-  19796637: () => document.body.clientWidth,
-  19796675: () => document.body.clientHeight,
-  19796714: () => window.innerWidth,
-  19796744: () => window.innerHeight,
-  19796775: () => window.outerWidth,
-  19796805: () => window.outerHeight,
-  19796836: () => window.pageXOffset,
-  19796867: () => window.pageYOffset,
-  19796898: ($0, $1) => {
+  19797405: () => document.body.clientWidth,
+  19797443: () => document.body.clientHeight,
+  19797482: () => window.innerWidth,
+  19797512: () => window.innerHeight,
+  19797543: () => window.outerWidth,
+  19797573: () => window.outerHeight,
+  19797604: () => window.pageXOffset,
+  19797635: () => window.pageYOffset,
+  19797666: ($0, $1) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12437,7 +12437,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerPointerGeneric);
     }
   },
-  19798286: ($0, $1, $2) => {
+  19799054: ($0, $1, $2) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var data = $0;
@@ -12520,7 +12520,7 @@ var ASM_CONSTS = {
       target.addEventListener("dragleave", SDL3.eventHandlerDropDragend);
     }
   },
-  19800651: $0 => {
+  19801419: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12550,7 +12550,7 @@ var ASM_CONSTS = {
       SDL3.eventHandlerDropDragend = undefined;
     }
   },
-  19801543: $0 => {
+  19802311: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       target.removeEventListener("pointerenter", target.sdlEventHandlerPointerEnter);
@@ -12565,7 +12565,7 @@ var ASM_CONSTS = {
       target.sdlEventHandlerPointerGeneric = undefined;
     }
   },
-  19802277: () => {
+  19803045: () => {
     if (!window.matchMedia) {
       return -1;
     }
@@ -12577,7 +12577,7 @@ var ASM_CONSTS = {
     }
     return -1;
   },
-  19802486: () => {
+  19803254: () => {
     if (typeof (Module["SDL3"]) !== "undefined") {
       var SDL3 = Module["SDL3"];
       SDL3.themeChangedMatchMedia.removeEventListener("change", SDL3.eventHandlerThemeChanged);
@@ -12585,9 +12585,9 @@ var ASM_CONSTS = {
       SDL3.eventHandlerThemeChanged = undefined;
     }
   },
-  19802739: () => window.innerWidth,
-  19802769: () => window.innerHeight,
-  19802800: $0 => {
+  19803507: () => window.innerWidth,
+  19803537: () => window.innerHeight,
+  19803568: $0 => {
     var state = Module["SDL3_screenWakeLock"];
     if (!$0) {
       if (state) {
@@ -12622,12 +12622,12 @@ var ASM_CONSTS = {
     document.addEventListener("visibilitychange", state.update);
     state.update();
   },
-  19803734: $0 => {
+  19804502: $0 => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {
       _requestFullscreenThroughSDL($0);
     };
   },
-  19803843: ($0, $1) => {
+  19804611: ($0, $1) => {
     var ptr = Number($0);
     var len = Number($1);
     var pngData = (growMemViews(), HEAPU8).buffer instanceof ArrayBuffer ? (growMemViews(), 
@@ -12648,12 +12648,12 @@ var ASM_CONSTS = {
     }
     link.href = url;
   },
-  19804386: () => {
+  19805154: () => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {};
   },
-  19804460: () => window.innerWidth,
-  19804490: () => window.innerHeight,
-  19804521: $0 => {
+  19805228: () => window.innerWidth,
+  19805258: () => window.innerHeight,
+  19805289: $0 => {
     var canvas = document.querySelector(UTF8ToString($0));
     canvas.SDL3_original_position = canvas.style.position;
     canvas.SDL3_original_top = canvas.style.top;
@@ -12674,7 +12674,7 @@ var ASM_CONSTS = {
     canvas.style.top = "0";
     canvas.style.left = "0";
   },
-  19805219: () => {
+  19805987: () => {
     var div = document.getElementById("SDL3_fill_document_background_elements");
     if (div) {
       if (div.SDL3_canvas_nextsib) {
@@ -12691,7 +12691,7 @@ var ASM_CONSTS = {
       div.remove();
     }
   },
-  19805778: () => {
+  19806546: () => {
     if (window.matchMedia) {
       var SDL3 = Module["SDL3"];
       SDL3.eventHandlerThemeChanged = function(event) {
@@ -12701,7 +12701,7 @@ var ASM_CONSTS = {
       SDL3.themeChangedMatchMedia.addEventListener("change", SDL3.eventHandlerThemeChanged);
     }
   },
-  19806100: ($0, $1, $2, $3, $4) => {
+  19806868: ($0, $1, $2, $3, $4) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     var background = UTF8ToString($2);
@@ -12721,7 +12721,7 @@ var ASM_CONSTS = {
     dialog.append(p);
     dialog.showModal();
   },
-  19806641: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  19807409: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var dialog_id = UTF8ToString($0);
     var text = UTF8ToString($1);
     var responseId = $2;
@@ -12762,7 +12762,7 @@ var ASM_CONSTS = {
     dialog.append(button);
     return true;
   },
-  19807650: $0 => {
+  19808418: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12770,7 +12770,7 @@ var ASM_CONSTS = {
     }
     return dialog.open;
   },
-  19807788: $0 => {
+  19808556: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12782,27 +12782,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  19807970: ($0, $1) => {
+  19808738: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   },
-  19808027: ($0, $1) => {
+  19808795: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
   },
-  19808161: ($0, $1) => {
+  19808929: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     alert(title ? title + "\n\n" + message : message);
   },
-  19808278: $0 => {
+  19809046: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"] || !gamepad["vibrationActuator"]["effects"] || !gamepad["vibrationActuator"]["effects"]["includes"]("trigger-rumble")) {
       return false;
     }
     return true;
   },
-  19808524: $0 => {
+  19809292: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12818,7 +12818,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  19808989: $0 => {
+  19809757: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12834,14 +12834,14 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  19809461: $0 => {
+  19810229: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
     }
     return gamepad["id"]["toLowerCase"]()["indexOf"]("xinput") >= 0;
   },
-  19809604: () => {
+  19810372: () => {
     const os = ([ "Android", "Linux", "iPhone", "Macintosh", "Windows" ]);
     const ua = navigator["userAgent"];
     for (let i = 0; i < os.length; i++) {
@@ -12851,7 +12851,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  19809814: ($0, $1, $2) => {
+  19810582: ($0, $1, $2) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       stringToUTF8("\0", $1, $2);
@@ -12873,8 +12873,8 @@ var ASM_CONSTS = {
     }
     stringToUTF8(output.trim(), $1, $2);
   },
-  19810492: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
-  19810552: $0 => {
+  19811260: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
+  19811320: $0 => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -12883,7 +12883,7 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  19810927: () => {
+  19811695: () => {
     (function() {
       if (globalThis.limeControllerLEDs) return;
       const entries = new Map;
@@ -13037,7 +13037,7 @@ var ASM_CONSTS = {
       });
     })();
   },
-  19815510: ($0, $1, $2, $3, $4) => {
+  19816278: ($0, $1, $2, $3, $4) => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -13062,24 +13062,24 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  19816292: ($0, $1, $2, $3, $4, $5) => {
+  19817060: ($0, $1, $2, $3, $4, $5) => {
     try {
       return globalThis.limeControllerLEDs.set($0, $1, $2, $3, $4, $5);
     } catch (e) {
       return false;
     }
   },
-  19816398: $0 => {
+  19817166: $0 => {
     if (globalThis.limeControllerLEDs) globalThis.limeControllerLEDs.remove($0);
   },
-  19816479: $0 => {
+  19817247: $0 => {
     window.open(UTF8ToString($0), "_blank");
   },
-  19816519: () => {
+  19817287: () => {
     debugger;
   },
-  19816533: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
-  19816590: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  19817301: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
+  19817358: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var SDL3 = Module["SDL3"];
     var callback = $0;
     var userdata = $1;
@@ -13401,7 +13401,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  19825357: ($0, $1) => {
+  19826125: ($0, $1) => {
     var buf = $0;
     var buflen = $1;
     var list = undefined;
@@ -13435,7 +13435,7 @@ var ASM_CONSTS = {
       setValue(buf + i, str.charCodeAt(i), "i8");
     }
   },
-  19826065: ($0, $1, $2, $3, $4, $5) => {
+  19826833: ($0, $1, $2, $3, $4, $5) => {
     if (typeof window === "undefined" || (window.AudioContext || window.webkitAudioContext) === undefined) {
       return 0;
     }
@@ -13510,7 +13510,7 @@ var ASM_CONSTS = {
     window.miniaudio.referenceCount += 1;
     return 1;
   },
-  19828345: () => {
+  19829113: () => {
     if (typeof (window.miniaudio) !== "undefined") {
       window.miniaudio.referenceCount -= 1;
       if (window.miniaudio.referenceCount === 0) {
@@ -13521,7 +13521,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  19828649: () => {
+  19829417: () => {
     try {
       var temp = new (window.AudioContext || window.webkitAudioContext);
       var sampleRate = temp.sampleRate;
@@ -13531,27 +13531,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  19828820: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
-  19828924: $0 => {
+  19829588: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
+  19829692: $0 => {
     try {
       return _ma_webaudio_create_audio_context_emscripten($0);
     } catch (error) {
       return 0;
     }
   },
-  19829021: $0 => emscriptenGetAudioObject($0).sampleRate,
-  19829073: ($0, $1) => window.miniaudio.track_device({
+  19829789: $0 => emscriptenGetAudioObject($0).sampleRate,
+  19829841: ($0, $1) => window.miniaudio.track_device({
     webaudio: emscriptenGetAudioObject($0),
     state: 1,
     pDevice: $1
   }),
-  19829182: $0 => {
+  19829950: $0 => {
     var audioContext = emscriptenGetAudioObject($0);
     Promise.resolve().then(function() {
       return audioContext.close();
     }).catch(function() {});
   },
-  19829325: ($0, $1, $2, $3) => {
+  19830093: ($0, $1, $2, $3) => {
     try {
       _ma_webaudio_create_worklet_processor_emscripten($0, $1, $2, $3);
       return 1;
@@ -13559,14 +13559,14 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  19829441: ($0, $1, $2, $3, $4) => {
+  19830209: ($0, $1, $2, $3, $4) => {
     try {
       return _ma_webaudio_create_worklet_node_emscripten($0, $1, $2, $3, $4);
     } catch (error) {
       return 0;
     }
   },
-  19829553: ($0, $1, $2, $3, $4) => {
+  19830321: ($0, $1, $2, $3, $4) => {
     var getMediaResult = 0;
     var device = window.miniaudio.get_device_by_index($3);
     var audioWorklet = emscriptenGetAudioObject($0);
@@ -13632,7 +13632,7 @@ var ASM_CONSTS = {
     }
     return getMediaResult;
   },
-  19831401: ($0, $1) => {
+  19832169: ($0, $1) => {
     var audioWorklet = emscriptenGetAudioObject($0);
     var audioContext = emscriptenGetAudioObject($1);
     try {
@@ -13642,7 +13642,7 @@ var ASM_CONSTS = {
       return -1;
     }
   },
-  19831598: $0 => {
+  19832366: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.closed = true;
     device.pDevice = undefined;
@@ -13662,31 +13662,31 @@ var ASM_CONSTS = {
       device.stream = undefined;
     }
   },
-  19832090: $0 => {
+  19832858: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.close().catch(function() {});
     device.webaudio = undefined;
   },
-  19832224: $0 => {
+  19832992: $0 => {
     window.miniaudio.untrack_device_by_index($0);
   },
-  19832274: $0 => {
+  19833042: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.resume();
     device.state = window.miniaudio.device_status.started;
   },
-  19832414: $0 => {
+  19833182: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.suspend();
     device.state = window.miniaudio.device_status.stopped;
   },
-  19832555: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
-  19832643: $0 => {
+  19833323: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
+  19833411: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(JSON.parse(UTF8ToString($0)));
     } catch (e) {}
   },
-  19832835: $0 => {
+  19833603: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate($0);
     } catch (e) {}
@@ -14012,7 +14012,8 @@ function web_video_configure(key, codec, description, description_size, width, h
     frames: [],
     shown: null,
     gpu: true,
-    needsKey: true
+    needsKey: true,
+    generation: 0
   };
   players[key] = entry;
   var config = {
@@ -14104,6 +14105,9 @@ function web_video_decode(key, data, size, timestamp, keyframe) {
 function web_video_reset(key) {
   var entry = Module.hxffmpeg && Module.hxffmpeg[key];
   if (!entry) return;
+  entry.generation++;
+  if (entry.bitmap) entry.bitmap.close();
+  entry.bitmap = entry.bitmapOf = null;
   entry.frames.forEach(function(frame) {
     frame.close();
   });
@@ -14151,14 +14155,14 @@ function web_video_select(key, clock, not_before) {
     var timestamp = frames[i].timestamp;
     if (timestamp <= clock && timestamp >= not_before - 1e3 && (best < 0 || timestamp > frames[best].timestamp)) best = i;
   }
-  var keep = [];
+  var kept = 0;
   var chosen = best >= 0 ? frames[best] : null;
   for (var i = 0; i < frames.length; i++) {
     var frame = frames[i];
     if (frame === chosen) continue;
-    if (frame.timestamp < not_before - 1e3 || (chosen && frame.timestamp < chosen.timestamp)) frame.close(); else keep.push(frame);
+    if (frame.timestamp < not_before - 1e3 || (chosen && frame.timestamp <= chosen.timestamp)) frame.close(); else frames[kept++] = frame;
   }
-  entry.frames = keep;
+  frames.length = kept;
   if (!chosen) return 0;
   if (entry.shown) entry.shown.close();
   entry.shown = chosen;
@@ -14191,15 +14195,21 @@ function web_video_upload(key, renderer, texture, width, height) {
     if (entry.gpuMode == 1) {
       if (entry.bitmapOf !== frame && !entry.bitmapPending) {
         var of = frame;
+        var generation = entry.generation;
         entry.bitmapPending = true;
         createImageBitmap(frame).then(function(bitmap) {
           entry.bitmapPending = false;
+          if (Module.hxffmpeg[key] !== entry || entry.generation !== generation) {
+            bitmap.close();
+            return;
+          }
           if (entry.bitmap) entry.bitmap.close();
           entry.bitmap = bitmap;
           entry.bitmapOf = of;
           entry.bitmapShown = false;
         }, function(error) {
           entry.bitmapPending = false;
+          if (Module.hxffmpeg[key] !== entry || entry.generation !== generation) return;
           console.error("hxffmpeg: " + error);
           entry.gpu = false;
         });
