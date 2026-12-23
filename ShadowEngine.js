@@ -1450,7 +1450,7 @@ var UTF8ToString_cache = {};
   ptr >>>= 0;
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 11485066;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 11507594;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -1593,7 +1593,7 @@ var AsciiToString_cache = {};
 var AsciiToString = ptr => {
   ptr >>>= 0;
   var origPtr = ptr;
-  var useCache = ptr >= 1024 && ptr < 11485066;
+  var useCache = ptr >= 1024 && ptr < 11507594;
   if (useCache) {
     var rtn = AsciiToString_cache[origPtr];
     if (rtn != null) {
@@ -3623,6 +3623,25 @@ var _emscripten_cancel_main_loop = () => {
 
 var _emscripten_check_blocking_allowed = () => {};
 
+/** @param {number=} timeout */ var safeSetTimeout = (func, timeout) => {
+  runtimeKeepalivePush();
+  var id = safeSetTimeout.nextId++;
+  safeSetTimeout.pending.set(id, setTimeout(() => {
+    safeSetTimeout.pending.delete(id);
+    runtimeKeepalivePop();
+    callUserCallback(func);
+  }, timeout));
+  return id;
+};
+
+var safeClearTimeout = id => {
+  var handle = safeSetTimeout.pending.get(id);
+  if (!handle) return;
+  safeSetTimeout.pending.delete(id);
+  clearTimeout(handle);
+  runtimeKeepalivePop();
+};
+
 var emscriptenGetAudioObject = objectHandle => emAudio[objectHandle];
 
 var emAudioCounter = 0;
@@ -4358,17 +4377,6 @@ function _emscripten_get_num_gamepads() {
 const SDL_FULLSCREEN = 8388608;
 
 var preloadPlugins = [];
-
-/** @param {number=} timeout */ var safeSetTimeout = (func, timeout) => {
-  runtimeKeepalivePush();
-  var id = safeSetTimeout.nextId++;
-  safeSetTimeout.pending.set(id, setTimeout(() => {
-    safeSetTimeout.pending.delete(id);
-    runtimeKeepalivePop();
-    callUserCallback(func);
-  }, timeout));
-  return id;
-};
 
 var Browser = {
   useWebGL: false,
@@ -8170,6 +8178,29 @@ function _emscripten_glWaitSync(sync, flags, timeout) {
 
 var _emscripten_has_asyncify = () => 0;
 
+const EMSCRIPTEN_ORIENTATION_LANDSCAPE_PRIMARY = 4;
+
+const EMSCRIPTEN_ORIENTATION_LANDSCAPE_SECONDARY = 8;
+
+const EMSCRIPTEN_ORIENTATION_PORTRAIT_PRIMARY = 1;
+
+const EMSCRIPTEN_ORIENTATION_PORTRAIT_SECONDARY = 2;
+
+const EMSCRIPTEN_RESULT_FAILED = -6;
+
+function _emscripten_lock_orientation(allowedOrientations) {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(15, 0, 1, allowedOrientations);
+  var orientations = [];
+  if (allowedOrientations & EMSCRIPTEN_ORIENTATION_PORTRAIT_PRIMARY) orientations.push("portrait-primary");
+  if (allowedOrientations & EMSCRIPTEN_ORIENTATION_PORTRAIT_SECONDARY) orientations.push("portrait-secondary");
+  if (allowedOrientations & EMSCRIPTEN_ORIENTATION_LANDSCAPE_PRIMARY) orientations.push("landscape-primary");
+  if (allowedOrientations & EMSCRIPTEN_ORIENTATION_LANDSCAPE_SECONDARY) orientations.push("landscape-secondary");
+  if (screen.lockOrientation) {
+    return screen.lockOrientation(orientations) ? EMSCRIPTEN_RESULT_SUCCESS : EMSCRIPTEN_RESULT_FAILED;
+  }
+  return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
+}
+
 var _emscripten_num_logical_cores = () => ENVIRONMENT_IS_NODE ? require("node:os").cpus().length : navigator["hardwareConcurrency"];
 
 function _emscripten_out(str) {
@@ -8201,7 +8232,7 @@ var doRequestFullscreen = (target, strategy) => {
 };
 
 function _emscripten_request_fullscreen_strategy(target, deferUntilInEventHandler, fullscreenStrategy) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(15, 0, 1, target, deferUntilInEventHandler, fullscreenStrategy);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(16, 0, 1, target, deferUntilInEventHandler, fullscreenStrategy);
   target >>>= 0;
   fullscreenStrategy >>>= 0;
   var strategy = {
@@ -8217,7 +8248,7 @@ function _emscripten_request_fullscreen_strategy(target, deferUntilInEventHandle
 }
 
 function _emscripten_request_pointerlock(target, deferUntilInEventHandler) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(16, 0, 1, target, deferUntilInEventHandler);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(17, 0, 1, target, deferUntilInEventHandler);
   target >>>= 0;
   target = findEventTarget(target);
   if (!target) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
@@ -8310,7 +8341,7 @@ function _emscripten_run_script_string(ptr) {
 }
 
 /** @suppress {checkTypes} */ function _emscripten_sample_gamepad_data() {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(17, 0, 1);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(18, 0, 1);
   try {
     if (navigator.getGamepads) {
       return (JSEvents.lastGamepadState = navigator.getGamepads()) ? EMSCRIPTEN_RESULT_SUCCESS : EMSCRIPTEN_RESULT_NOT_SUPPORTED;
@@ -8349,7 +8380,7 @@ var registerBeforeUnloadEventCallback = (target, userData, useCapture, callbackf
 };
 
 function _emscripten_set_beforeunload_callback_on_thread(userData, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(18, 0, 1, userData, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(19, 0, 1, userData, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -8388,7 +8419,7 @@ var registerFocusEventCallback = (target, userData, useCapture, callbackfunc, ev
 };
 
 function _emscripten_set_blur_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(19, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(20, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8448,7 +8479,7 @@ var registerDeviceMotionEventCallback = (target, userData, useCapture, callbackf
 };
 
 function _emscripten_set_devicemotion_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(20, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(21, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -8456,7 +8487,7 @@ function _emscripten_set_devicemotion_callback_on_thread(userData, useCapture, c
 }
 
 function _emscripten_set_element_css_size(target, width, height) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(21, 0, 1, target, width, height);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(22, 0, 1, target, width, height);
   target >>>= 0;
   target = findEventTarget(target);
   if (!target) return EMSCRIPTEN_RESULT_UNKNOWN_TARGET;
@@ -8468,7 +8499,7 @@ function _emscripten_set_element_css_size(target, width, height) {
 const EMSCRIPTEN_EVENT_FOCUS = 13;
 
 function _emscripten_set_focus_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(22, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(23, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8500,7 +8531,7 @@ var registerFullscreenChangeEventCallback = (target, userData, useCapture, callb
 };
 
 function _emscripten_set_fullscreenchange_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(23, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(24, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8538,7 +8569,7 @@ var registerGamepadEventCallback = (target, userData, useCapture, callbackfunc, 
 };
 
 function _emscripten_set_gamepadconnected_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(24, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(25, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -8549,7 +8580,7 @@ function _emscripten_set_gamepadconnected_callback_on_thread(userData, useCaptur
 const EMSCRIPTEN_EVENT_GAMEPADDISCONNECTED = 27;
 
 function _emscripten_set_gamepaddisconnected_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(25, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(26, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -8597,7 +8628,7 @@ var registerKeyEventCallback = (target, userData, useCapture, callbackfunc, even
 };
 
 function _emscripten_set_keydown_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(26, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(27, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8608,7 +8639,7 @@ function _emscripten_set_keydown_callback_on_thread(target, userData, useCapture
 const EMSCRIPTEN_EVENT_KEYPRESS = 1;
 
 function _emscripten_set_keypress_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(27, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(28, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8619,7 +8650,7 @@ function _emscripten_set_keypress_callback_on_thread(target, userData, useCaptur
 const EMSCRIPTEN_EVENT_KEYUP = 3;
 
 function _emscripten_set_keyup_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(28, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(29, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8686,7 +8717,7 @@ var registerOrientationChangeEventCallback = (target, userData, useCapture, call
 };
 
 function _emscripten_set_orientationchange_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(29, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(30, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -8729,7 +8760,7 @@ var registerPointerlockChangeEventCallback = (target, userData, useCapture, call
 };
 
 function _emscripten_set_pointerlockchange_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(30, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(31, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8790,7 +8821,7 @@ var registerUiEventCallback = (target, userData, useCapture, callbackfunc, event
 };
 
 function _emscripten_set_resize_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(31, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(32, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8830,7 +8861,7 @@ var registerVisibilityChangeEventCallback = (target, userData, useCapture, callb
 };
 
 function _emscripten_set_visibilitychange_callback_on_thread(userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(32, 0, 1, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(33, 0, 1, userData, useCapture, callbackfunc, targetThread);
   userData >>>= 0;
   callbackfunc >>>= 0;
   targetThread >>>= 0;
@@ -8892,7 +8923,7 @@ var registerWheelEventCallback = (target, userData, useCapture, callbackfunc, ev
 };
 
 function _emscripten_set_wheel_callback_on_thread(target, userData, useCapture, callbackfunc, targetThread) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(33, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(34, 0, 1, target, userData, useCapture, callbackfunc, targetThread);
   target >>>= 0;
   userData >>>= 0;
   callbackfunc >>>= 0;
@@ -8907,7 +8938,7 @@ function _emscripten_set_wheel_callback_on_thread(target, userData, useCapture, 
 }
 
 function _emscripten_set_window_title(title) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(34, 0, 1, title);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(35, 0, 1, title);
   title >>>= 0;
   return document.title = UTF8ToString(title);
 }
@@ -9320,6 +9351,15 @@ function _emscripten_start_fetch(fetch, successcb, errorcb, progresscb, readysta
     return 0;
   }
   return fetch;
+}
+
+function _emscripten_unlock_orientation() {
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(36, 0, 1);
+  if (screen.unlockOrientation) {
+    screen.unlockOrientation();
+    return EMSCRIPTEN_RESULT_SUCCESS;
+  }
+  return EMSCRIPTEN_RESULT_NOT_SUPPORTED;
 }
 
 var _emscripten_unwind_to_js_event_loop = () => {
@@ -10415,7 +10455,7 @@ var getEnvStrings = () => {
 };
 
 function _environ_get(__environ, environ_buf) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(35, 0, 1, __environ, environ_buf);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(37, 0, 1, __environ, environ_buf);
   __environ >>>= 0;
   environ_buf >>>= 0;
   var bufSize = 0;
@@ -10430,7 +10470,7 @@ function _environ_get(__environ, environ_buf) {
 }
 
 function _environ_sizes_get(penviron_count, penviron_buf_size) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(36, 0, 1, penviron_count, penviron_buf_size);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(38, 0, 1, penviron_count, penviron_buf_size);
   penviron_count >>>= 0;
   penviron_buf_size >>>= 0;
   var strings = getEnvStrings();
@@ -10708,7 +10748,7 @@ var zeroMemory = (ptr, size) => (growMemViews(), HEAPU8).fill(0, ptr, ptr + size
 };
 
 function _getaddrinfo(node, service, hint, out) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(37, 0, 1, node, service, hint, out);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(39, 0, 1, node, service, hint, out);
   node >>>= 0;
   service >>>= 0;
   hint >>>= 0;
@@ -10905,7 +10945,7 @@ var readSockaddr = (sa, salen) => {
 };
 
 function _getnameinfo(sa, salen, node, nodelen, serv, servlen, flags) {
-  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(38, 0, 1, sa, salen, node, nodelen, serv, servlen, flags);
+  if (ENVIRONMENT_IS_PTHREAD) return proxyToMainThread(40, 0, 1, sa, salen, node, nodelen, serv, servlen, flags);
   sa >>>= 0;
   node >>>= 0;
   serv >>>= 0;
@@ -11874,6 +11914,8 @@ var FS_createPath = FS.createPath;
 
 var _exit = exitJS;
 
+var _emscripten_clear_timeout = safeClearTimeout;
+
 var findCanvasEventTarget = findEventTarget;
 
 var _emscripten_glBindVertexArrayOES = _emscripten_glBindVertexArray;
@@ -12187,13 +12229,13 @@ Module["FS_createDataFile"] = FS_createDataFile;
 // either synchronously or asynchronously from other threads in postMessage()d
 // or internally queued events. This way a pthread in a Worker can synchronously
 // access e.g. the DOM on the main thread.
-var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data, _emscripten_get_screen_size, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _environ_get, _environ_sizes_get, _getaddrinfo, _getnameinfo ];
+var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_preloaded_image_data, _emscripten_get_screen_size, _emscripten_lock_orientation, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _emscripten_unlock_orientation, _environ_get, _environ_sizes_get, _getaddrinfo, _getnameinfo ];
 
 var ASM_CONSTS = {
-  19799996: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
-  19800073: () => Module["limeOPFS"] ? 1 : 0,
-  19800112: () => Module["limeIDB"] ? 1 : 0,
-  19800150: $0 => {
+  19822636: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
+  19822713: () => Module["limeOPFS"] ? 1 : 0,
+  19822752: () => Module["limeIDB"] ? 1 : 0,
+  19822790: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -12201,7 +12243,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  19800365: () => {
+  19823005: () => {
     if (typeof (Module["SDL3"]) === "undefined") {
       Module["SDL3"] = {};
     }
@@ -12217,7 +12259,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  19800679: ($0, $1, $2, $3) => {
+  19823319: ($0, $1, $2, $3) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -12248,7 +12290,7 @@ var ASM_CONSTS = {
     SDL3.ctx.putImageData(SDL3.image, 0, 0);
     return true;
   },
-  19801428: () => {
+  19824068: () => {
     var SDL3 = Module["SDL3"];
     SDL3["mouse_x"] = 0;
     SDL3["mouse_y"] = 0;
@@ -12274,7 +12316,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  19802116: ($0, $1, $2, $3, $4) => {
+  19824756: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -12295,20 +12337,20 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  19802774: $0 => {
+  19825414: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  19802857: () => {
+  19825497: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  19802926: () => Module["SDL3"]["mouse_x"],
-  19802964: () => Module["SDL3"]["mouse_y"],
-  19803002: $0 => Module["SDL3"]["mouse_buttons"][$0],
-  19803050: $0 => {
+  19825566: () => Module["SDL3"]["mouse_x"],
+  19825604: () => Module["SDL3"]["mouse_y"],
+  19825642: $0 => Module["SDL3"]["mouse_buttons"][$0],
+  19825690: $0 => {
     var data = $0;
     if (document.sdlEventHandlerLockKeysCheck) {
       document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
@@ -12320,10 +12362,10 @@ var ASM_CONSTS = {
     };
     document.addEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  19803604: () => {
+  19826244: () => {
     document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  19803688: $0 => {
+  19826328: $0 => {
     var target = document;
     if (target) {
       target.sdlEventHandlerMouseButtonUpGlobal = function(event) {
@@ -12337,7 +12379,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
     }
   },
-  19804049: $0 => {
+  19826689: $0 => {
     var SDL3 = Module["SDL3"];
     if (SDL3.makePointerEventCStruct === undefined) {
       SDL3.makePointerEventCStruct = function(left, top, event) {
@@ -12375,7 +12417,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  19805041: $0 => {
+  19827681: $0 => {
     var id = UTF8ToString($0);
     try {
       var canvas = document.querySelector(id);
@@ -12385,23 +12427,67 @@ var ASM_CONSTS = {
     } catch (e) {}
     return false;
   },
-  19805207: () => document.hasFocus(),
-  19805239: () => {
+  19827847: () => document.hasFocus(),
+  19827879: () => {
+    if (!screen?.orientation?.unlock) {
+      return 0;
+    }
+    screen.orientation.unlock();
+    return 1;
+  },
+  19827970: $0 => {
+    if (!screen?.orientation?.lock) {
+      return 0;
+    }
+    const allowed_orientations = $0;
+    let orientation = "any";
+    switch (allowed_orientations) {
+     case 1:
+      orientation = "portrait-primary";
+      break;
+
+     case 2:
+      orientation = "portrait-secondary";
+      break;
+
+     case 3:
+      orientation = "portrait";
+      break;
+
+     case 4:
+      orientation = "landscape-primary";
+      break;
+
+     case 8:
+      orientation = "landscape-secondary";
+      break;
+
+     case 12:
+      orientation = "landscape";
+      break;
+
+     default:
+      break;
+    }
+    screen.orientation.lock(orientation);
+    return 1;
+  },
+  19828462: () => {
     var target = document;
     if (target) {
       target.removeEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
       target.sdlEventHandlerMouseButtonUpGlobal = undefined;
     }
   },
-  19805421: () => document.body.clientWidth,
-  19805459: () => document.body.clientHeight,
-  19805498: () => window.innerWidth,
-  19805528: () => window.innerHeight,
-  19805559: () => window.outerWidth,
-  19805589: () => window.outerHeight,
-  19805620: () => window.pageXOffset,
-  19805651: () => window.pageYOffset,
-  19805682: ($0, $1) => {
+  19828644: () => document.body.clientWidth,
+  19828682: () => document.body.clientHeight,
+  19828721: () => window.innerWidth,
+  19828751: () => window.innerHeight,
+  19828782: () => window.outerWidth,
+  19828812: () => window.outerHeight,
+  19828843: () => window.pageXOffset,
+  19828874: () => window.pageYOffset,
+  19828905: ($0, $1) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12439,7 +12525,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerPointerGeneric);
     }
   },
-  19807070: ($0, $1, $2) => {
+  19830293: ($0, $1, $2) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var data = $0;
@@ -12522,7 +12608,7 @@ var ASM_CONSTS = {
       target.addEventListener("dragleave", SDL3.eventHandlerDropDragend);
     }
   },
-  19809435: $0 => {
+  19832658: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12552,7 +12638,7 @@ var ASM_CONSTS = {
       SDL3.eventHandlerDropDragend = undefined;
     }
   },
-  19810327: $0 => {
+  19833550: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       target.removeEventListener("pointerenter", target.sdlEventHandlerPointerEnter);
@@ -12567,7 +12653,7 @@ var ASM_CONSTS = {
       target.sdlEventHandlerPointerGeneric = undefined;
     }
   },
-  19811061: () => {
+  19834284: () => {
     if (!window.matchMedia) {
       return -1;
     }
@@ -12579,7 +12665,7 @@ var ASM_CONSTS = {
     }
     return -1;
   },
-  19811270: () => {
+  19834493: () => {
     if (typeof (Module["SDL3"]) !== "undefined") {
       var SDL3 = Module["SDL3"];
       SDL3.themeChangedMatchMedia.removeEventListener("change", SDL3.eventHandlerThemeChanged);
@@ -12587,9 +12673,9 @@ var ASM_CONSTS = {
       SDL3.eventHandlerThemeChanged = undefined;
     }
   },
-  19811523: () => window.innerWidth,
-  19811553: () => window.innerHeight,
-  19811584: $0 => {
+  19834746: () => window.innerWidth,
+  19834776: () => window.innerHeight,
+  19834807: $0 => {
     var state = Module["SDL3_screenWakeLock"];
     if (!$0) {
       if (state) {
@@ -12624,12 +12710,12 @@ var ASM_CONSTS = {
     document.addEventListener("visibilitychange", state.update);
     state.update();
   },
-  19812518: $0 => {
+  19835741: $0 => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {
       _requestFullscreenThroughSDL($0);
     };
   },
-  19812627: ($0, $1) => {
+  19835850: ($0, $1, $2, $3) => {
     var ptr = Number($0);
     var len = Number($1);
     var pngData = (growMemViews(), HEAPU8).buffer instanceof ArrayBuffer ? (growMemViews(), 
@@ -12638,24 +12724,31 @@ var ASM_CONSTS = {
       type: "image/png"
     });
     var url = URL.createObjectURL(blob);
-    var link = document.querySelector("link[rel~='icon']");
-    if (!link) {
-      link = document.createElement("link");
-      link.rel = "icon";
-      link.type = "image/png";
-      document.head.appendChild(link);
-    }
-    if (link.href && link.href.startsWith("blob:")) {
-      URL.revokeObjectURL(link.href);
-    }
+    link = document.createElement("link");
+    link.rel = "icon";
     link.href = url;
+    link.type = "image/png";
+    link.sizes = Number($2) + "x" + Number($3);
+    document.head.appendChild(link);
   },
-  19813170: () => {
+  19836282: () => {
+    var links = document.querySelectorAll("link[rel~='icon']");
+    links.forEach(link => {
+      if (!link) {
+        return;
+      }
+      if (link.href && link.href.startsWith("blob:")) {
+        URL.revokeObjectURL(link.href);
+      }
+      link.parentNode.removeChild(link);
+    });
+  },
+  19836518: () => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {};
   },
-  19813244: () => window.innerWidth,
-  19813274: () => window.innerHeight,
-  19813305: $0 => {
+  19836592: () => window.innerWidth,
+  19836622: () => window.innerHeight,
+  19836653: $0 => {
     var canvas = document.querySelector(UTF8ToString($0));
     canvas.SDL3_original_position = canvas.style.position;
     canvas.SDL3_original_top = canvas.style.top;
@@ -12676,7 +12769,7 @@ var ASM_CONSTS = {
     canvas.style.top = "0";
     canvas.style.left = "0";
   },
-  19814003: () => {
+  19837351: () => {
     var div = document.getElementById("SDL3_fill_document_background_elements");
     if (div) {
       if (div.SDL3_canvas_nextsib) {
@@ -12693,7 +12786,7 @@ var ASM_CONSTS = {
       div.remove();
     }
   },
-  19814562: () => {
+  19837910: () => {
     if (window.matchMedia) {
       var SDL3 = Module["SDL3"];
       SDL3.eventHandlerThemeChanged = function(event) {
@@ -12703,7 +12796,7 @@ var ASM_CONSTS = {
       SDL3.themeChangedMatchMedia.addEventListener("change", SDL3.eventHandlerThemeChanged);
     }
   },
-  19814884: ($0, $1, $2, $3, $4) => {
+  19838232: ($0, $1, $2, $3, $4) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     var background = UTF8ToString($2);
@@ -12723,7 +12816,7 @@ var ASM_CONSTS = {
     dialog.append(p);
     dialog.showModal();
   },
-  19815425: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  19838773: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var dialog_id = UTF8ToString($0);
     var text = UTF8ToString($1);
     var responseId = $2;
@@ -12764,7 +12857,7 @@ var ASM_CONSTS = {
     dialog.append(button);
     return true;
   },
-  19816434: $0 => {
+  19839782: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12772,7 +12865,7 @@ var ASM_CONSTS = {
     }
     return dialog.open;
   },
-  19816572: $0 => {
+  19839920: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12784,27 +12877,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  19816754: ($0, $1) => {
+  19840102: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   },
-  19816811: ($0, $1) => {
+  19840159: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
   },
-  19816945: ($0, $1) => {
+  19840293: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     alert(title ? title + "\n\n" + message : message);
   },
-  19817062: $0 => {
+  19840410: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"] || !gamepad["vibrationActuator"]["effects"] || !gamepad["vibrationActuator"]["effects"]["includes"]("trigger-rumble")) {
       return false;
     }
     return true;
   },
-  19817308: $0 => {
+  19840656: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12820,7 +12913,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  19817773: $0 => {
+  19841121: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12836,14 +12929,14 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  19818245: $0 => {
+  19841593: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
     }
     return gamepad["id"]["toLowerCase"]()["indexOf"]("xinput") >= 0;
   },
-  19818388: () => {
+  19841736: () => {
     const os = ([ "Android", "Linux", "iPhone", "Macintosh", "Windows" ]);
     const ua = navigator["userAgent"];
     for (let i = 0; i < os.length; i++) {
@@ -12853,7 +12946,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  19818598: ($0, $1, $2) => {
+  19841946: ($0, $1, $2) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       stringToUTF8("\0", $1, $2);
@@ -12875,8 +12968,8 @@ var ASM_CONSTS = {
     }
     stringToUTF8(output.trim(), $1, $2);
   },
-  19819276: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
-  19819336: $0 => {
+  19842624: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
+  19842684: $0 => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -12885,7 +12978,7 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  19819711: () => {
+  19843059: () => {
     (function() {
       if (globalThis.limeControllerLEDs) return;
       const entries = new Map;
@@ -13039,7 +13132,7 @@ var ASM_CONSTS = {
       });
     })();
   },
-  19824294: ($0, $1, $2, $3, $4) => {
+  19847642: ($0, $1, $2, $3, $4) => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -13064,24 +13157,21 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  19825076: ($0, $1, $2, $3, $4, $5) => {
+  19848424: ($0, $1, $2, $3, $4, $5) => {
     try {
       return globalThis.limeControllerLEDs.set($0, $1, $2, $3, $4, $5);
     } catch (e) {
       return false;
     }
   },
-  19825182: $0 => {
+  19848530: $0 => {
     if (globalThis.limeControllerLEDs) globalThis.limeControllerLEDs.remove($0);
   },
-  19825263: $0 => {
-    window.open(UTF8ToString($0), "_blank");
-  },
-  19825303: () => {
+  19848611: () => {
     debugger;
   },
-  19825317: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
-  19825374: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  19848625: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
+  19848682: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var SDL3 = Module["SDL3"];
     var callback = $0;
     var userdata = $1;
@@ -13403,7 +13493,10 @@ var ASM_CONSTS = {
       }
     }
   },
-  19834141: ($0, $1) => {
+  19857449: $0 => {
+    window.open(UTF8ToString($0), "_blank");
+  },
+  19857489: ($0, $1) => {
     var buf = $0;
     var buflen = $1;
     var list = undefined;
@@ -13437,7 +13530,7 @@ var ASM_CONSTS = {
       setValue(buf + i, str.charCodeAt(i), "i8");
     }
   },
-  19834849: ($0, $1, $2, $3, $4, $5) => {
+  19858197: ($0, $1, $2, $3, $4, $5) => {
     if (typeof window === "undefined" || (window.AudioContext || window.webkitAudioContext) === undefined) {
       return 0;
     }
@@ -13512,7 +13605,7 @@ var ASM_CONSTS = {
     window.miniaudio.referenceCount += 1;
     return 1;
   },
-  19837129: () => {
+  19860477: () => {
     if (typeof (window.miniaudio) !== "undefined") {
       window.miniaudio.referenceCount -= 1;
       if (window.miniaudio.referenceCount === 0) {
@@ -13523,7 +13616,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  19837433: () => {
+  19860781: () => {
     try {
       var temp = new (window.AudioContext || window.webkitAudioContext);
       var sampleRate = temp.sampleRate;
@@ -13533,27 +13626,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  19837604: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
-  19837708: $0 => {
+  19860952: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
+  19861056: $0 => {
     try {
       return _ma_webaudio_create_audio_context_emscripten($0);
     } catch (error) {
       return 0;
     }
   },
-  19837805: $0 => emscriptenGetAudioObject($0).sampleRate,
-  19837857: ($0, $1) => window.miniaudio.track_device({
+  19861153: $0 => emscriptenGetAudioObject($0).sampleRate,
+  19861205: ($0, $1) => window.miniaudio.track_device({
     webaudio: emscriptenGetAudioObject($0),
     state: 1,
     pDevice: $1
   }),
-  19837966: $0 => {
+  19861314: $0 => {
     var audioContext = emscriptenGetAudioObject($0);
     Promise.resolve().then(function() {
       return audioContext.close();
     }).catch(function() {});
   },
-  19838109: ($0, $1, $2, $3) => {
+  19861457: ($0, $1, $2, $3) => {
     try {
       _ma_webaudio_create_worklet_processor_emscripten($0, $1, $2, $3);
       return 1;
@@ -13561,14 +13654,14 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  19838225: ($0, $1, $2, $3, $4) => {
+  19861573: ($0, $1, $2, $3, $4) => {
     try {
       return _ma_webaudio_create_worklet_node_emscripten($0, $1, $2, $3, $4);
     } catch (error) {
       return 0;
     }
   },
-  19838337: ($0, $1, $2, $3, $4) => {
+  19861685: ($0, $1, $2, $3, $4) => {
     var getMediaResult = 0;
     var device = window.miniaudio.get_device_by_index($3);
     var audioWorklet = emscriptenGetAudioObject($0);
@@ -13634,7 +13727,7 @@ var ASM_CONSTS = {
     }
     return getMediaResult;
   },
-  19840185: ($0, $1) => {
+  19863533: ($0, $1) => {
     var audioWorklet = emscriptenGetAudioObject($0);
     var audioContext = emscriptenGetAudioObject($1);
     try {
@@ -13644,7 +13737,7 @@ var ASM_CONSTS = {
       return -1;
     }
   },
-  19840382: $0 => {
+  19863730: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.closed = true;
     device.pDevice = undefined;
@@ -13664,31 +13757,31 @@ var ASM_CONSTS = {
       device.stream = undefined;
     }
   },
-  19840874: $0 => {
+  19864222: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.close().catch(function() {});
     device.webaudio = undefined;
   },
-  19841008: $0 => {
+  19864356: $0 => {
     window.miniaudio.untrack_device_by_index($0);
   },
-  19841058: $0 => {
+  19864406: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.resume();
     device.state = window.miniaudio.device_status.started;
   },
-  19841198: $0 => {
+  19864546: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.suspend();
     device.state = window.miniaudio.device_status.stopped;
   },
-  19841339: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
-  19841427: $0 => {
+  19864687: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
+  19864775: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(JSON.parse(UTF8ToString($0)));
     } catch (e) {}
   },
-  19841619: $0 => {
+  19864967: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate($0);
     } catch (e) {}
@@ -13876,6 +13969,18 @@ function bgfxWebCodecsDestroy(_id) {
     } catch (e) {}
   }
   delete state.list[_id];
+}
+
+function __asyncjs__EmscriptenAwaitFrame() {
+  return Asyncify.handleAsync(async () => {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  });
+}
+
+function __asyncjs__EmscriptenAwaitTimeout(ms) {
+  return Asyncify.handleAsync(async () => {
+    await new Promise(resolve => setTimeout(resolve, ms));
+  });
 }
 
 function se_get_renderer_option() {
@@ -14493,7 +14598,7 @@ function web_audio_dispose(key) {
 }
 
 // Imports from the Wasm binary.
-var ___getTypeName, __embind_initialize_bindings, _main, __Znwm, _free, __ZdlPvm, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, _realloc, __Znam, __ZdaPv, _malloc, __ZdlPv, _pthread_self, _calloc, _malloc_usable_size, _wgpuDeviceAddRef, __ZnwmSt11align_val_t, _htons, _ntohs, _hxffmpeg_openmpt_probe_file_header_without_filesize, _hxffmpeg_openmpt_is_extension_supported, _hxffmpeg_openmpt_probe_file_header_get_recommended_size, _hxffmpeg_openmpt_module_create_from_memory2, _hxffmpeg_openmpt_module_get_num_subsongs, _hxffmpeg_openmpt_module_select_subsong, _hxffmpeg_openmpt_module_get_duration_seconds, _hxffmpeg_openmpt_module_get_metadata, _hxffmpeg_openmpt_free_string, _hxffmpeg_openmpt_module_get_position_seconds, _hxffmpeg_openmpt_module_read_interleaved_float_stereo, _hxffmpeg_openmpt_module_read_interleaved_float_quad, _hxffmpeg_openmpt_module_read_float_mono, _hxffmpeg_openmpt_module_destroy, _hxffmpeg_openmpt_module_set_position_seconds, _hxffmpeg_openmpt_get_library_version, _hxffmpeg_openmpt_get_core_version, __ZN16hxffmpeg_openmpt19get_library_versionEv, __ZN16hxffmpeg_openmpt16get_core_versionEv, _hxffmpeg_openmpt_get_string, __ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, _hxffmpeg_openmpt_get_supported_extensions, __ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt9exceptionD1Ev, _hxffmpeg_openmpt_log_func_default, _hxffmpeg_openmpt_log_func_silent, _hxffmpeg_openmpt_error_is_transient, _hxffmpeg_openmpt_error_string, _hxffmpeg_openmpt_error_func_default, _hxffmpeg_openmpt_error_func_log, _hxffmpeg_openmpt_error_func_store, _hxffmpeg_openmpt_error_func_ignore, _hxffmpeg_openmpt_error_func_errno, _hxffmpeg_openmpt_error_func_errno_userdata, _hxffmpeg_openmpt_could_open_probability, _hxffmpeg_openmpt_could_open_probability2, _hxffmpeg_openmpt_could_open_propability, _hxffmpeg_openmpt_probe_file_header, _hxffmpeg_openmpt_probe_file_header_from_stream, _hxffmpeg_openmpt_module_create, _hxffmpeg_openmpt_module_create2, _hxffmpeg_openmpt_module_create_from_memory, __ZN16hxffmpeg_openmpt9exceptionD2Ev, _hxffmpeg_openmpt_module_set_log_func, _hxffmpeg_openmpt_module_set_error_func, _hxffmpeg_openmpt_module_error_get_last, _hxffmpeg_openmpt_module_error_get_last_message, _hxffmpeg_openmpt_module_error_set_last, _hxffmpeg_openmpt_module_error_clear, _hxffmpeg_openmpt_module_get_selected_subsong, _hxffmpeg_openmpt_module_get_restart_order, _hxffmpeg_openmpt_module_get_restart_row, _hxffmpeg_openmpt_module_set_repeat_count, _hxffmpeg_openmpt_module_get_repeat_count, _hxffmpeg_openmpt_module_get_time_at_position, _hxffmpeg_openmpt_module_set_position_order_row, _hxffmpeg_openmpt_module_get_render_param, _hxffmpeg_openmpt_module_set_render_param, _hxffmpeg_openmpt_module_read_mono, _hxffmpeg_openmpt_module_read_stereo, _hxffmpeg_openmpt_module_read_quad, _hxffmpeg_openmpt_module_read_float_stereo, _hxffmpeg_openmpt_module_read_float_quad, _hxffmpeg_openmpt_module_read_interleaved_stereo, _hxffmpeg_openmpt_module_read_interleaved_quad, _hxffmpeg_openmpt_module_get_metadata_keys, _hxffmpeg_openmpt_module_get_current_estimated_bpm, _hxffmpeg_openmpt_module_get_current_speed, _hxffmpeg_openmpt_module_get_current_tempo, _hxffmpeg_openmpt_module_get_current_tempo2, _hxffmpeg_openmpt_module_get_current_order, _hxffmpeg_openmpt_module_get_current_pattern, _hxffmpeg_openmpt_module_get_current_row, _hxffmpeg_openmpt_module_get_current_playing_channels, _hxffmpeg_openmpt_module_get_current_channel_vu_mono, _hxffmpeg_openmpt_module_get_current_channel_vu_left, _hxffmpeg_openmpt_module_get_current_channel_vu_right, _hxffmpeg_openmpt_module_get_current_channel_vu_rear_left, _hxffmpeg_openmpt_module_get_current_channel_vu_rear_right, _hxffmpeg_openmpt_module_get_num_channels, _hxffmpeg_openmpt_module_get_num_orders, _hxffmpeg_openmpt_module_get_num_patterns, _hxffmpeg_openmpt_module_get_num_instruments, _hxffmpeg_openmpt_module_get_num_samples, _hxffmpeg_openmpt_module_get_subsong_name, _hxffmpeg_openmpt_module_get_channel_name, _hxffmpeg_openmpt_module_get_order_name, _hxffmpeg_openmpt_module_get_pattern_name, _hxffmpeg_openmpt_module_get_instrument_name, _hxffmpeg_openmpt_module_get_sample_name, _hxffmpeg_openmpt_module_get_order_pattern, _hxffmpeg_openmpt_module_is_order_skip_entry, _hxffmpeg_openmpt_module_is_pattern_skip_item, _hxffmpeg_openmpt_module_is_order_stop_entry, _hxffmpeg_openmpt_module_is_pattern_stop_item, _hxffmpeg_openmpt_module_get_pattern_num_rows, _hxffmpeg_openmpt_module_get_pattern_rows_per_beat, _hxffmpeg_openmpt_module_get_pattern_rows_per_measure, _hxffmpeg_openmpt_module_get_pattern_row_channel_command, _hxffmpeg_openmpt_module_format_pattern_row_channel_command, _hxffmpeg_openmpt_module_highlight_pattern_row_channel_command, _hxffmpeg_openmpt_module_format_pattern_row_channel, _hxffmpeg_openmpt_module_highlight_pattern_row_channel, _hxffmpeg_openmpt_module_get_ctls, _hxffmpeg_openmpt_module_ctl_get, _hxffmpeg_openmpt_module_ctl_get_boolean, _hxffmpeg_openmpt_module_ctl_get_integer, _hxffmpeg_openmpt_module_ctl_get_floatingpoint, _hxffmpeg_openmpt_module_ctl_get_text, _hxffmpeg_openmpt_module_ctl_set, _hxffmpeg_openmpt_module_ctl_set_boolean, _hxffmpeg_openmpt_module_ctl_set_integer, _hxffmpeg_openmpt_module_ctl_set_floatingpoint, _hxffmpeg_openmpt_module_ctl_set_text, _hxffmpeg_openmpt_module_ext_create, _hxffmpeg_openmpt_module_ext_create_from_memory, _hxffmpeg_openmpt_module_ext_destroy, _hxffmpeg_openmpt_module_ext_get_module, _hxffmpeg_openmpt_module_ext_get_interface, __ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZNK16hxffmpeg_openmpt9exception4whatEv, __ZN16hxffmpeg_openmpt9exceptionC2ERKS0_, __ZN16hxffmpeg_openmpt9exceptionC2EOS0_, __ZN16hxffmpeg_openmpt9exceptionaSERKS0_, __ZN16hxffmpeg_openmpt9exceptionaSEOS0_, __ZN16hxffmpeg_openmpt9exceptionD0Ev, __ZN16hxffmpeg_openmpt24get_supported_extensionsEv, __ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt22could_open_probabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE, __ZN16hxffmpeg_openmpt22could_open_propabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE, __ZN16hxffmpeg_openmpt38probe_file_header_get_recommended_sizeEv, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytemy, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhmy, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm, __ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleD2Ev, __ZN16hxffmpeg_openmpt6moduleD0Ev, __ZN16hxffmpeg_openmpt6moduleD1Ev, __ZN16hxffmpeg_openmpt6module14select_subsongEi, __ZNK16hxffmpeg_openmpt6module20get_selected_subsongEv, __ZNK16hxffmpeg_openmpt6module17get_restart_orderEi, __ZNK16hxffmpeg_openmpt6module15get_restart_rowEi, __ZN16hxffmpeg_openmpt6module16set_repeat_countEi, __ZNK16hxffmpeg_openmpt6module16get_repeat_countEv, __ZNK16hxffmpeg_openmpt6module20get_duration_secondsEv, __ZNK16hxffmpeg_openmpt6module20get_time_at_positionEii, __ZN16hxffmpeg_openmpt6module20set_position_secondsEd, __ZNK16hxffmpeg_openmpt6module20get_position_secondsEv, __ZN16hxffmpeg_openmpt6module22set_position_order_rowEii, __ZNK16hxffmpeg_openmpt6module16get_render_paramEi, __ZN16hxffmpeg_openmpt6module16set_render_paramEii, __ZN16hxffmpeg_openmpt6module4readEimPs, __ZN16hxffmpeg_openmpt6module4readEimPsS1_, __ZN16hxffmpeg_openmpt6module4readEimPsS1_S1_S1_, __ZN16hxffmpeg_openmpt6module4readEimPf, __ZN16hxffmpeg_openmpt6module4readEimPfS1_, __ZN16hxffmpeg_openmpt6module4readEimPfS1_S1_S1_, __ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPs, __ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPs, __ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPf, __ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPf, __ZNK16hxffmpeg_openmpt6module17get_metadata_keysEv, __ZNK16hxffmpeg_openmpt6module12get_metadataERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZNK16hxffmpeg_openmpt6module25get_current_estimated_bpmEv, __ZNK16hxffmpeg_openmpt6module17get_current_speedEv, __ZNK16hxffmpeg_openmpt6module17get_current_tempoEv, __ZNK16hxffmpeg_openmpt6module18get_current_tempo2Ev, __ZNK16hxffmpeg_openmpt6module17get_current_orderEv, __ZNK16hxffmpeg_openmpt6module19get_current_patternEv, __ZNK16hxffmpeg_openmpt6module15get_current_rowEv, __ZNK16hxffmpeg_openmpt6module28get_current_playing_channelsEv, __ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_monoEi, __ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_leftEi, __ZNK16hxffmpeg_openmpt6module28get_current_channel_vu_rightEi, __ZNK16hxffmpeg_openmpt6module32get_current_channel_vu_rear_leftEi, __ZNK16hxffmpeg_openmpt6module33get_current_channel_vu_rear_rightEi, __ZNK16hxffmpeg_openmpt6module16get_num_subsongsEv, __ZNK16hxffmpeg_openmpt6module16get_num_channelsEv, __ZNK16hxffmpeg_openmpt6module14get_num_ordersEv, __ZNK16hxffmpeg_openmpt6module16get_num_patternsEv, __ZNK16hxffmpeg_openmpt6module19get_num_instrumentsEv, __ZNK16hxffmpeg_openmpt6module15get_num_samplesEv, __ZNK16hxffmpeg_openmpt6module17get_subsong_namesEv, __ZNK16hxffmpeg_openmpt6module17get_channel_namesEv, __ZNK16hxffmpeg_openmpt6module15get_order_namesEv, __ZNK16hxffmpeg_openmpt6module17get_pattern_namesEv, __ZNK16hxffmpeg_openmpt6module20get_instrument_namesEv, __ZNK16hxffmpeg_openmpt6module16get_sample_namesEv, __ZNK16hxffmpeg_openmpt6module17get_order_patternEi, __ZNK16hxffmpeg_openmpt6module19is_order_skip_entryEi, __ZNK16hxffmpeg_openmpt6module20is_pattern_skip_itemEi, __ZNK16hxffmpeg_openmpt6module19is_order_stop_entryEi, __ZNK16hxffmpeg_openmpt6module20is_pattern_stop_itemEi, __ZNK16hxffmpeg_openmpt6module20get_pattern_num_rowsEi, __ZNK16hxffmpeg_openmpt6module25get_pattern_rows_per_beatEi, __ZNK16hxffmpeg_openmpt6module28get_pattern_rows_per_measureEi, __ZNK16hxffmpeg_openmpt6module31get_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module34format_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module37highlight_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module26format_pattern_row_channelEiiimb, __ZNK16hxffmpeg_openmpt6module29highlight_pattern_row_channelEiiimb, __ZNK16hxffmpeg_openmpt6module8get_ctlsEv, __ZNK16hxffmpeg_openmpt6module7ctl_getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZNK16hxffmpeg_openmpt6module15ctl_get_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module15ctl_get_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module21ctl_get_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module12ctl_get_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt6module7ctl_setERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_, __ZN16hxffmpeg_openmpt6module15ctl_set_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEb, __ZN16hxffmpeg_openmpt6module15ctl_set_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEx, __ZN16hxffmpeg_openmpt6module21ctl_set_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEd, __ZN16hxffmpeg_openmpt6module12ctl_set_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEES5_, __ZN16hxffmpeg_openmpt10module_extC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extD2Ev, __ZN16hxffmpeg_openmpt10module_extD0Ev, __ZN16hxffmpeg_openmpt10module_extD1Ev, __ZN16hxffmpeg_openmpt10module_extC2ERKS0_, __ZN16hxffmpeg_openmpt10module_extaSERKS0_, __ZN16hxffmpeg_openmpt10module_ext13get_interfaceERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKS0_, __ZN16hxffmpeg_openmpt10module_extC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt9exceptionC1EOS0_, __ZN16hxffmpeg_openmpt9exceptionC1ERKS0_, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, _emscripten_builtin_free, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, _emscripten_builtin_malloc, ___libc_free, ___libc_malloc, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, _emscripten_proxy_execute_queue, _emscripten_proxy_finish, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, __emscripten_check_mailbox, _memalign, __ZdaPvm, __ZnamSt11align_val_t, ___libc_calloc, ___libc_realloc, _emscripten_builtin_calloc, _emscripten_builtin_realloc, _free_aligned_sized, _free_sized, _malloc_size, _reallocf, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __wasmfs_read_file, __wasmfs_write_file, __wasmfs_mkdir, __wasmfs_rmdir, __wasmfs_open, __wasmfs_mknod, __wasmfs_unlink, __wasmfs_chdir, __wasmfs_symlink, __wasmfs_readlink, __wasmfs_write, __wasmfs_pwrite, __wasmfs_chmod, __wasmfs_fchmod, __wasmfs_lchmod, __wasmfs_llseek, __wasmfs_rename, __wasmfs_read, __wasmfs_pread, __wasmfs_truncate, __wasmfs_ftruncate, __wasmfs_close, __wasmfs_mmap, __wasmfs_msync, __wasmfs_munmap, __wasmfs_utime, __wasmfs_stat, __wasmfs_lstat, __wasmfs_mount, __wasmfs_readdir_start, __wasmfs_readdir_get, __wasmfs_readdir_finish, __wasmfs_get_cwd, _wasmfs_create_jsimpl_backend, _wasmfs_create_memory_backend, __wasmfs_opfs_record_entry, _wasmfs_create_file, _wasmfs_unmount, __indirect_function_table, _ff_h264_cabac_tables, wasmTable;
+var ___getTypeName, __embind_initialize_bindings, _main, __Znwm, _free, __ZdlPvm, _ma_device_is_started_emscripten, _ma_device_post_notification_unlocked_emscripten, _ma_malloc_emscripten, _ma_free_emscripten, _ma_webaudio_create_audio_context_emscripten, _ma_webaudio_create_worklet_processor_emscripten, _ma_webaudio_create_worklet_node_emscripten, _ma_device_capture_initialized__webaudio, _ma_device_process_pcm_frames_capture__webaudio, _ma_device_process_pcm_frames_playback__webaudio, _Emscripten_HandlePointerEnter, _Emscripten_HandlePointerLeave, _Emscripten_HandlePointerGeneric, _Emscripten_HandleMouseButtonUpGlobal, _Emscripten_SendDragEvent, _Emscripten_SendDragCompleteEvent, _Emscripten_SendDragTextEvent, _Emscripten_SendDragFileEvent, _Emscripten_HandleLockKeysCheck, _SDL_Emscripten_OnFileDialogComplete, _SDL_Emscripten_OnFileDialogCancel, _SDL_Emscripten_OnFileDialogError, _Emscripten_force_free, _SDL_malloc, _SDL_calloc, _SDL_realloc, _SDL_free, _Emscripten_SendSystemThemeChangedEvent, _requestFullscreenThroughSDL, _realloc, __Znam, __ZdaPv, _malloc, __ZdlPv, _pthread_self, _calloc, _malloc_usable_size, _wgpuDeviceAddRef, __ZnwmSt11align_val_t, _htons, _ntohs, _hxffmpeg_openmpt_probe_file_header_without_filesize, _hxffmpeg_openmpt_is_extension_supported, _hxffmpeg_openmpt_probe_file_header_get_recommended_size, _hxffmpeg_openmpt_module_create_from_memory2, _hxffmpeg_openmpt_module_get_num_subsongs, _hxffmpeg_openmpt_module_select_subsong, _hxffmpeg_openmpt_module_get_duration_seconds, _hxffmpeg_openmpt_module_get_metadata, _hxffmpeg_openmpt_free_string, _hxffmpeg_openmpt_module_get_position_seconds, _hxffmpeg_openmpt_module_read_interleaved_float_stereo, _hxffmpeg_openmpt_module_read_interleaved_float_quad, _hxffmpeg_openmpt_module_read_float_mono, _hxffmpeg_openmpt_module_destroy, _hxffmpeg_openmpt_module_set_position_seconds, __ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt9exceptionC2ERKS0_, __ZN16hxffmpeg_openmpt9exceptionC2EOS0_, __ZN16hxffmpeg_openmpt9exceptionaSERKS0_, __ZN16hxffmpeg_openmpt9exceptionaSEOS0_, __ZN16hxffmpeg_openmpt9exceptionD2Ev, __ZN16hxffmpeg_openmpt9exceptionD0Ev, __ZN16hxffmpeg_openmpt9exceptionD1Ev, __ZNK16hxffmpeg_openmpt9exception4whatEv, __ZN16hxffmpeg_openmpt19get_library_versionEv, __ZN16hxffmpeg_openmpt16get_core_versionEv, __ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt24get_supported_extensionsEv, __ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt22could_open_probabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE, __ZN16hxffmpeg_openmpt22could_open_propabilityERNSt3__213basic_istreamIcNS0_11char_traitsIcEEEEdRNS0_13basic_ostreamIcS3_EE, __ZN16hxffmpeg_openmpt38probe_file_header_get_recommended_sizeEv, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytemy, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhmy, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem, __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm, __ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleD2Ev, __ZN16hxffmpeg_openmpt6moduleD0Ev, __ZN16hxffmpeg_openmpt6moduleD1Ev, __ZN16hxffmpeg_openmpt6module14select_subsongEi, __ZNK16hxffmpeg_openmpt6module20get_selected_subsongEv, __ZNK16hxffmpeg_openmpt6module17get_restart_orderEi, __ZNK16hxffmpeg_openmpt6module15get_restart_rowEi, __ZN16hxffmpeg_openmpt6module16set_repeat_countEi, __ZNK16hxffmpeg_openmpt6module16get_repeat_countEv, __ZNK16hxffmpeg_openmpt6module20get_duration_secondsEv, __ZNK16hxffmpeg_openmpt6module20get_time_at_positionEii, __ZN16hxffmpeg_openmpt6module20set_position_secondsEd, __ZNK16hxffmpeg_openmpt6module20get_position_secondsEv, __ZN16hxffmpeg_openmpt6module22set_position_order_rowEii, __ZNK16hxffmpeg_openmpt6module16get_render_paramEi, __ZN16hxffmpeg_openmpt6module16set_render_paramEii, __ZN16hxffmpeg_openmpt6module4readEimPs, __ZN16hxffmpeg_openmpt6module4readEimPsS1_, __ZN16hxffmpeg_openmpt6module4readEimPsS1_S1_S1_, __ZN16hxffmpeg_openmpt6module4readEimPf, __ZN16hxffmpeg_openmpt6module4readEimPfS1_, __ZN16hxffmpeg_openmpt6module4readEimPfS1_S1_S1_, __ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPs, __ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPs, __ZN16hxffmpeg_openmpt6module23read_interleaved_stereoEimPf, __ZN16hxffmpeg_openmpt6module21read_interleaved_quadEimPf, __ZNK16hxffmpeg_openmpt6module17get_metadata_keysEv, __ZNK16hxffmpeg_openmpt6module12get_metadataERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZNK16hxffmpeg_openmpt6module25get_current_estimated_bpmEv, __ZNK16hxffmpeg_openmpt6module17get_current_speedEv, __ZNK16hxffmpeg_openmpt6module17get_current_tempoEv, __ZNK16hxffmpeg_openmpt6module18get_current_tempo2Ev, __ZNK16hxffmpeg_openmpt6module17get_current_orderEv, __ZNK16hxffmpeg_openmpt6module19get_current_patternEv, __ZNK16hxffmpeg_openmpt6module15get_current_rowEv, __ZNK16hxffmpeg_openmpt6module28get_current_playing_channelsEv, __ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_monoEi, __ZNK16hxffmpeg_openmpt6module27get_current_channel_vu_leftEi, __ZNK16hxffmpeg_openmpt6module28get_current_channel_vu_rightEi, __ZNK16hxffmpeg_openmpt6module32get_current_channel_vu_rear_leftEi, __ZNK16hxffmpeg_openmpt6module33get_current_channel_vu_rear_rightEi, __ZNK16hxffmpeg_openmpt6module16get_num_subsongsEv, __ZNK16hxffmpeg_openmpt6module16get_num_channelsEv, __ZNK16hxffmpeg_openmpt6module14get_num_ordersEv, __ZNK16hxffmpeg_openmpt6module16get_num_patternsEv, __ZNK16hxffmpeg_openmpt6module19get_num_instrumentsEv, __ZNK16hxffmpeg_openmpt6module15get_num_samplesEv, __ZNK16hxffmpeg_openmpt6module17get_subsong_namesEv, __ZNK16hxffmpeg_openmpt6module17get_channel_namesEv, __ZNK16hxffmpeg_openmpt6module15get_order_namesEv, __ZNK16hxffmpeg_openmpt6module17get_pattern_namesEv, __ZNK16hxffmpeg_openmpt6module20get_instrument_namesEv, __ZNK16hxffmpeg_openmpt6module16get_sample_namesEv, __ZNK16hxffmpeg_openmpt6module17get_order_patternEi, __ZNK16hxffmpeg_openmpt6module19is_order_skip_entryEi, __ZNK16hxffmpeg_openmpt6module20is_pattern_skip_itemEi, __ZNK16hxffmpeg_openmpt6module19is_order_stop_entryEi, __ZNK16hxffmpeg_openmpt6module20is_pattern_stop_itemEi, __ZNK16hxffmpeg_openmpt6module20get_pattern_num_rowsEi, __ZNK16hxffmpeg_openmpt6module25get_pattern_rows_per_beatEi, __ZNK16hxffmpeg_openmpt6module28get_pattern_rows_per_measureEi, __ZNK16hxffmpeg_openmpt6module31get_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module34format_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module37highlight_pattern_row_channel_commandEiiii, __ZNK16hxffmpeg_openmpt6module26format_pattern_row_channelEiiimb, __ZNK16hxffmpeg_openmpt6module29highlight_pattern_row_channelEiiimb, __ZNK16hxffmpeg_openmpt6module8get_ctlsEv, __ZNK16hxffmpeg_openmpt6module7ctl_getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZNK16hxffmpeg_openmpt6module15ctl_get_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module15ctl_get_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module21ctl_get_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZNK16hxffmpeg_openmpt6module12ctl_get_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEE, __ZN16hxffmpeg_openmpt6module7ctl_setERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_, __ZN16hxffmpeg_openmpt6module15ctl_set_booleanENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEb, __ZN16hxffmpeg_openmpt6module15ctl_set_integerENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEx, __ZN16hxffmpeg_openmpt6module21ctl_set_floatingpointENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEEd, __ZN16hxffmpeg_openmpt6module12ctl_set_textENSt3__217basic_string_viewIcNS1_11char_traitsIcEEEES5_, __ZN16hxffmpeg_openmpt10module_extC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC2EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extD2Ev, __ZN16hxffmpeg_openmpt10module_extD0Ev, __ZN16hxffmpeg_openmpt10module_extD1Ev, __ZN16hxffmpeg_openmpt10module_extC2ERKS0_, __ZN16hxffmpeg_openmpt10module_extaSERKS0_, __ZN16hxffmpeg_openmpt10module_ext13get_interfaceERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt10module_extC1ERKS0_, __ZN16hxffmpeg_openmpt10module_extC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKSt4bytemRNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKcS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKcmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKhS2_RNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKhmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1EPKvmRNSt3__213basic_ostreamIcNS3_11char_traitsIcEEEERKNS3_3mapINS3_12basic_stringIcS6_NS3_9allocatorIcEEEESD_NS3_4lessISD_EENSB_INS3_4pairIKSD_SD_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIcNS1_9allocatorIcEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_S4_EESF_NS1_4lessISF_EENS3_INS1_4pairIKSF_SF_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERKNSt3__26vectorIhNS1_9allocatorIhEEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSA_NS3_IcEEEESG_NS1_4lessISG_EENS3_INS1_4pairIKSG_SG_EEEEEE, __ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE, __ZN16hxffmpeg_openmpt9exceptionC1EOS0_, __ZN16hxffmpeg_openmpt9exceptionC1ERKS0_, _hxffmpeg_openmpt_get_library_version, _hxffmpeg_openmpt_get_core_version, _hxffmpeg_openmpt_get_string, _hxffmpeg_openmpt_get_supported_extensions, _hxffmpeg_openmpt_log_func_default, _hxffmpeg_openmpt_log_func_silent, _hxffmpeg_openmpt_error_is_transient, _hxffmpeg_openmpt_error_string, _hxffmpeg_openmpt_error_func_default, _hxffmpeg_openmpt_error_func_log, _hxffmpeg_openmpt_error_func_store, _hxffmpeg_openmpt_error_func_ignore, _hxffmpeg_openmpt_error_func_errno, _hxffmpeg_openmpt_error_func_errno_userdata, _hxffmpeg_openmpt_could_open_probability, _hxffmpeg_openmpt_could_open_probability2, _hxffmpeg_openmpt_could_open_propability, _hxffmpeg_openmpt_probe_file_header, _hxffmpeg_openmpt_probe_file_header_from_stream, _hxffmpeg_openmpt_module_create, _hxffmpeg_openmpt_module_create2, _hxffmpeg_openmpt_module_create_from_memory, _hxffmpeg_openmpt_module_set_log_func, _hxffmpeg_openmpt_module_set_error_func, _hxffmpeg_openmpt_module_error_get_last, _hxffmpeg_openmpt_module_error_get_last_message, _hxffmpeg_openmpt_module_error_set_last, _hxffmpeg_openmpt_module_error_clear, _hxffmpeg_openmpt_module_get_selected_subsong, _hxffmpeg_openmpt_module_get_restart_order, _hxffmpeg_openmpt_module_get_restart_row, _hxffmpeg_openmpt_module_set_repeat_count, _hxffmpeg_openmpt_module_get_repeat_count, _hxffmpeg_openmpt_module_get_time_at_position, _hxffmpeg_openmpt_module_set_position_order_row, _hxffmpeg_openmpt_module_get_render_param, _hxffmpeg_openmpt_module_set_render_param, _hxffmpeg_openmpt_module_read_mono, _hxffmpeg_openmpt_module_read_stereo, _hxffmpeg_openmpt_module_read_quad, _hxffmpeg_openmpt_module_read_float_stereo, _hxffmpeg_openmpt_module_read_float_quad, _hxffmpeg_openmpt_module_read_interleaved_stereo, _hxffmpeg_openmpt_module_read_interleaved_quad, _hxffmpeg_openmpt_module_get_metadata_keys, _hxffmpeg_openmpt_module_get_current_estimated_bpm, _hxffmpeg_openmpt_module_get_current_speed, _hxffmpeg_openmpt_module_get_current_tempo, _hxffmpeg_openmpt_module_get_current_tempo2, _hxffmpeg_openmpt_module_get_current_order, _hxffmpeg_openmpt_module_get_current_pattern, _hxffmpeg_openmpt_module_get_current_row, _hxffmpeg_openmpt_module_get_current_playing_channels, _hxffmpeg_openmpt_module_get_current_channel_vu_mono, _hxffmpeg_openmpt_module_get_current_channel_vu_left, _hxffmpeg_openmpt_module_get_current_channel_vu_right, _hxffmpeg_openmpt_module_get_current_channel_vu_rear_left, _hxffmpeg_openmpt_module_get_current_channel_vu_rear_right, _hxffmpeg_openmpt_module_get_num_channels, _hxffmpeg_openmpt_module_get_num_orders, _hxffmpeg_openmpt_module_get_num_patterns, _hxffmpeg_openmpt_module_get_num_instruments, _hxffmpeg_openmpt_module_get_num_samples, _hxffmpeg_openmpt_module_get_subsong_name, _hxffmpeg_openmpt_module_get_channel_name, _hxffmpeg_openmpt_module_get_order_name, _hxffmpeg_openmpt_module_get_pattern_name, _hxffmpeg_openmpt_module_get_instrument_name, _hxffmpeg_openmpt_module_get_sample_name, _hxffmpeg_openmpt_module_get_order_pattern, _hxffmpeg_openmpt_module_is_order_skip_entry, _hxffmpeg_openmpt_module_is_pattern_skip_item, _hxffmpeg_openmpt_module_is_order_stop_entry, _hxffmpeg_openmpt_module_is_pattern_stop_item, _hxffmpeg_openmpt_module_get_pattern_num_rows, _hxffmpeg_openmpt_module_get_pattern_rows_per_beat, _hxffmpeg_openmpt_module_get_pattern_rows_per_measure, _hxffmpeg_openmpt_module_get_pattern_row_channel_command, _hxffmpeg_openmpt_module_format_pattern_row_channel_command, _hxffmpeg_openmpt_module_highlight_pattern_row_channel_command, _hxffmpeg_openmpt_module_format_pattern_row_channel, _hxffmpeg_openmpt_module_highlight_pattern_row_channel, _hxffmpeg_openmpt_module_get_ctls, _hxffmpeg_openmpt_module_ctl_get, _hxffmpeg_openmpt_module_ctl_get_boolean, _hxffmpeg_openmpt_module_ctl_get_integer, _hxffmpeg_openmpt_module_ctl_get_floatingpoint, _hxffmpeg_openmpt_module_ctl_get_text, _hxffmpeg_openmpt_module_ctl_set, _hxffmpeg_openmpt_module_ctl_set_boolean, _hxffmpeg_openmpt_module_ctl_set_integer, _hxffmpeg_openmpt_module_ctl_set_floatingpoint, _hxffmpeg_openmpt_module_ctl_set_text, _hxffmpeg_openmpt_module_ext_create, _hxffmpeg_openmpt_module_ext_create_from_memory, _hxffmpeg_openmpt_module_ext_destroy, _hxffmpeg_openmpt_module_ext_get_module, _hxffmpeg_openmpt_module_ext_get_interface, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCompilationInfoCompleted, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _emwgpuOnDeviceLostCompleted, _emwgpuOnMapAsyncCompleted, _emwgpuOnPopErrorScopeCompleted, _emwgpuOnRequestAdapterCompleted, _emwgpuOnRequestDeviceCompleted, _emwgpuOnWorkDoneCompleted, _emwgpuOnUncapturedError, _emscripten_builtin_free, __emscripten_tls_init, _emscripten_builtin_memalign, __emscripten_run_callback_on_thread, _emscripten_builtin_malloc, ___libc_free, ___libc_malloc, __emscripten_thread_init, ___set_thread_state, __emscripten_thread_crashed, _htonl, _emscripten_proxy_execute_queue, _emscripten_proxy_finish, __emscripten_run_js_on_main_thread_done, __emscripten_run_js_on_main_thread, __emscripten_thread_free_data, __emscripten_thread_exit, __emscripten_check_mailbox, _memalign, __ZdaPvm, __ZnamSt11align_val_t, ___libc_calloc, ___libc_realloc, _emscripten_builtin_calloc, _emscripten_builtin_realloc, _free_aligned_sized, _free_sized, _malloc_size, _reallocf, ___trap, _emscripten_stack_set_limits, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, __emscripten_wasm_worker_initialize, __wasmfs_read_file, __wasmfs_write_file, __wasmfs_mkdir, __wasmfs_rmdir, __wasmfs_open, __wasmfs_mknod, __wasmfs_unlink, __wasmfs_chdir, __wasmfs_symlink, __wasmfs_readlink, __wasmfs_write, __wasmfs_pwrite, __wasmfs_chmod, __wasmfs_fchmod, __wasmfs_lchmod, __wasmfs_llseek, __wasmfs_rename, __wasmfs_read, __wasmfs_pread, __wasmfs_truncate, __wasmfs_ftruncate, __wasmfs_close, __wasmfs_mmap, __wasmfs_msync, __wasmfs_munmap, __wasmfs_utime, __wasmfs_stat, __wasmfs_lstat, __wasmfs_mount, __wasmfs_readdir_start, __wasmfs_readdir_get, __wasmfs_readdir_finish, __wasmfs_get_cwd, _wasmfs_create_jsimpl_backend, _wasmfs_create_memory_backend, __wasmfs_opfs_record_entry, _wasmfs_create_file, _wasmfs_unmount, __indirect_function_table, _ff_h264_cabac_tables, wasmTable;
 
 function assignWasmExports(wasmExports) {
   ___getTypeName = wasmExports["__getTypeName"];
@@ -14558,117 +14663,18 @@ function assignWasmExports(wasmExports) {
   _hxffmpeg_openmpt_module_read_float_mono = Module["_hxffmpeg_openmpt_module_read_float_mono"] = wasmExports["hxffmpeg_openmpt_module_read_float_mono"];
   _hxffmpeg_openmpt_module_destroy = Module["_hxffmpeg_openmpt_module_destroy"] = wasmExports["hxffmpeg_openmpt_module_destroy"];
   _hxffmpeg_openmpt_module_set_position_seconds = Module["_hxffmpeg_openmpt_module_set_position_seconds"] = wasmExports["hxffmpeg_openmpt_module_set_position_seconds"];
-  _hxffmpeg_openmpt_get_library_version = Module["_hxffmpeg_openmpt_get_library_version"] = wasmExports["hxffmpeg_openmpt_get_library_version"];
-  _hxffmpeg_openmpt_get_core_version = Module["_hxffmpeg_openmpt_get_core_version"] = wasmExports["hxffmpeg_openmpt_get_core_version"];
-  __ZN16hxffmpeg_openmpt19get_library_versionEv = Module["__ZN16hxffmpeg_openmpt19get_library_versionEv"] = wasmExports["_ZN16hxffmpeg_openmpt19get_library_versionEv"];
-  __ZN16hxffmpeg_openmpt16get_core_versionEv = Module["__ZN16hxffmpeg_openmpt16get_core_versionEv"] = wasmExports["_ZN16hxffmpeg_openmpt16get_core_versionEv"];
-  _hxffmpeg_openmpt_get_string = Module["_hxffmpeg_openmpt_get_string"] = wasmExports["hxffmpeg_openmpt_get_string"];
-  __ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
-  _hxffmpeg_openmpt_get_supported_extensions = Module["_hxffmpeg_openmpt_get_supported_extensions"] = wasmExports["hxffmpeg_openmpt_get_supported_extensions"];
-  __ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
-  __ZN16hxffmpeg_openmpt9exceptionD1Ev = Module["__ZN16hxffmpeg_openmpt9exceptionD1Ev"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionD1Ev"];
-  _hxffmpeg_openmpt_log_func_default = Module["_hxffmpeg_openmpt_log_func_default"] = wasmExports["hxffmpeg_openmpt_log_func_default"];
-  _hxffmpeg_openmpt_log_func_silent = Module["_hxffmpeg_openmpt_log_func_silent"] = wasmExports["hxffmpeg_openmpt_log_func_silent"];
-  _hxffmpeg_openmpt_error_is_transient = Module["_hxffmpeg_openmpt_error_is_transient"] = wasmExports["hxffmpeg_openmpt_error_is_transient"];
-  _hxffmpeg_openmpt_error_string = Module["_hxffmpeg_openmpt_error_string"] = wasmExports["hxffmpeg_openmpt_error_string"];
-  _hxffmpeg_openmpt_error_func_default = Module["_hxffmpeg_openmpt_error_func_default"] = wasmExports["hxffmpeg_openmpt_error_func_default"];
-  _hxffmpeg_openmpt_error_func_log = Module["_hxffmpeg_openmpt_error_func_log"] = wasmExports["hxffmpeg_openmpt_error_func_log"];
-  _hxffmpeg_openmpt_error_func_store = Module["_hxffmpeg_openmpt_error_func_store"] = wasmExports["hxffmpeg_openmpt_error_func_store"];
-  _hxffmpeg_openmpt_error_func_ignore = Module["_hxffmpeg_openmpt_error_func_ignore"] = wasmExports["hxffmpeg_openmpt_error_func_ignore"];
-  _hxffmpeg_openmpt_error_func_errno = Module["_hxffmpeg_openmpt_error_func_errno"] = wasmExports["hxffmpeg_openmpt_error_func_errno"];
-  _hxffmpeg_openmpt_error_func_errno_userdata = Module["_hxffmpeg_openmpt_error_func_errno_userdata"] = wasmExports["hxffmpeg_openmpt_error_func_errno_userdata"];
-  _hxffmpeg_openmpt_could_open_probability = Module["_hxffmpeg_openmpt_could_open_probability"] = wasmExports["hxffmpeg_openmpt_could_open_probability"];
-  _hxffmpeg_openmpt_could_open_probability2 = Module["_hxffmpeg_openmpt_could_open_probability2"] = wasmExports["hxffmpeg_openmpt_could_open_probability2"];
-  _hxffmpeg_openmpt_could_open_propability = Module["_hxffmpeg_openmpt_could_open_propability"] = wasmExports["hxffmpeg_openmpt_could_open_propability"];
-  _hxffmpeg_openmpt_probe_file_header = Module["_hxffmpeg_openmpt_probe_file_header"] = wasmExports["hxffmpeg_openmpt_probe_file_header"];
-  _hxffmpeg_openmpt_probe_file_header_from_stream = Module["_hxffmpeg_openmpt_probe_file_header_from_stream"] = wasmExports["hxffmpeg_openmpt_probe_file_header_from_stream"];
-  _hxffmpeg_openmpt_module_create = Module["_hxffmpeg_openmpt_module_create"] = wasmExports["hxffmpeg_openmpt_module_create"];
-  _hxffmpeg_openmpt_module_create2 = Module["_hxffmpeg_openmpt_module_create2"] = wasmExports["hxffmpeg_openmpt_module_create2"];
-  _hxffmpeg_openmpt_module_create_from_memory = Module["_hxffmpeg_openmpt_module_create_from_memory"] = wasmExports["hxffmpeg_openmpt_module_create_from_memory"];
-  __ZN16hxffmpeg_openmpt9exceptionD2Ev = Module["__ZN16hxffmpeg_openmpt9exceptionD2Ev"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionD2Ev"];
-  _hxffmpeg_openmpt_module_set_log_func = Module["_hxffmpeg_openmpt_module_set_log_func"] = wasmExports["hxffmpeg_openmpt_module_set_log_func"];
-  _hxffmpeg_openmpt_module_set_error_func = Module["_hxffmpeg_openmpt_module_set_error_func"] = wasmExports["hxffmpeg_openmpt_module_set_error_func"];
-  _hxffmpeg_openmpt_module_error_get_last = Module["_hxffmpeg_openmpt_module_error_get_last"] = wasmExports["hxffmpeg_openmpt_module_error_get_last"];
-  _hxffmpeg_openmpt_module_error_get_last_message = Module["_hxffmpeg_openmpt_module_error_get_last_message"] = wasmExports["hxffmpeg_openmpt_module_error_get_last_message"];
-  _hxffmpeg_openmpt_module_error_set_last = Module["_hxffmpeg_openmpt_module_error_set_last"] = wasmExports["hxffmpeg_openmpt_module_error_set_last"];
-  _hxffmpeg_openmpt_module_error_clear = Module["_hxffmpeg_openmpt_module_error_clear"] = wasmExports["hxffmpeg_openmpt_module_error_clear"];
-  _hxffmpeg_openmpt_module_get_selected_subsong = Module["_hxffmpeg_openmpt_module_get_selected_subsong"] = wasmExports["hxffmpeg_openmpt_module_get_selected_subsong"];
-  _hxffmpeg_openmpt_module_get_restart_order = Module["_hxffmpeg_openmpt_module_get_restart_order"] = wasmExports["hxffmpeg_openmpt_module_get_restart_order"];
-  _hxffmpeg_openmpt_module_get_restart_row = Module["_hxffmpeg_openmpt_module_get_restart_row"] = wasmExports["hxffmpeg_openmpt_module_get_restart_row"];
-  _hxffmpeg_openmpt_module_set_repeat_count = Module["_hxffmpeg_openmpt_module_set_repeat_count"] = wasmExports["hxffmpeg_openmpt_module_set_repeat_count"];
-  _hxffmpeg_openmpt_module_get_repeat_count = Module["_hxffmpeg_openmpt_module_get_repeat_count"] = wasmExports["hxffmpeg_openmpt_module_get_repeat_count"];
-  _hxffmpeg_openmpt_module_get_time_at_position = Module["_hxffmpeg_openmpt_module_get_time_at_position"] = wasmExports["hxffmpeg_openmpt_module_get_time_at_position"];
-  _hxffmpeg_openmpt_module_set_position_order_row = Module["_hxffmpeg_openmpt_module_set_position_order_row"] = wasmExports["hxffmpeg_openmpt_module_set_position_order_row"];
-  _hxffmpeg_openmpt_module_get_render_param = Module["_hxffmpeg_openmpt_module_get_render_param"] = wasmExports["hxffmpeg_openmpt_module_get_render_param"];
-  _hxffmpeg_openmpt_module_set_render_param = Module["_hxffmpeg_openmpt_module_set_render_param"] = wasmExports["hxffmpeg_openmpt_module_set_render_param"];
-  _hxffmpeg_openmpt_module_read_mono = Module["_hxffmpeg_openmpt_module_read_mono"] = wasmExports["hxffmpeg_openmpt_module_read_mono"];
-  _hxffmpeg_openmpt_module_read_stereo = Module["_hxffmpeg_openmpt_module_read_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_stereo"];
-  _hxffmpeg_openmpt_module_read_quad = Module["_hxffmpeg_openmpt_module_read_quad"] = wasmExports["hxffmpeg_openmpt_module_read_quad"];
-  _hxffmpeg_openmpt_module_read_float_stereo = Module["_hxffmpeg_openmpt_module_read_float_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_float_stereo"];
-  _hxffmpeg_openmpt_module_read_float_quad = Module["_hxffmpeg_openmpt_module_read_float_quad"] = wasmExports["hxffmpeg_openmpt_module_read_float_quad"];
-  _hxffmpeg_openmpt_module_read_interleaved_stereo = Module["_hxffmpeg_openmpt_module_read_interleaved_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_interleaved_stereo"];
-  _hxffmpeg_openmpt_module_read_interleaved_quad = Module["_hxffmpeg_openmpt_module_read_interleaved_quad"] = wasmExports["hxffmpeg_openmpt_module_read_interleaved_quad"];
-  _hxffmpeg_openmpt_module_get_metadata_keys = Module["_hxffmpeg_openmpt_module_get_metadata_keys"] = wasmExports["hxffmpeg_openmpt_module_get_metadata_keys"];
-  _hxffmpeg_openmpt_module_get_current_estimated_bpm = Module["_hxffmpeg_openmpt_module_get_current_estimated_bpm"] = wasmExports["hxffmpeg_openmpt_module_get_current_estimated_bpm"];
-  _hxffmpeg_openmpt_module_get_current_speed = Module["_hxffmpeg_openmpt_module_get_current_speed"] = wasmExports["hxffmpeg_openmpt_module_get_current_speed"];
-  _hxffmpeg_openmpt_module_get_current_tempo = Module["_hxffmpeg_openmpt_module_get_current_tempo"] = wasmExports["hxffmpeg_openmpt_module_get_current_tempo"];
-  _hxffmpeg_openmpt_module_get_current_tempo2 = Module["_hxffmpeg_openmpt_module_get_current_tempo2"] = wasmExports["hxffmpeg_openmpt_module_get_current_tempo2"];
-  _hxffmpeg_openmpt_module_get_current_order = Module["_hxffmpeg_openmpt_module_get_current_order"] = wasmExports["hxffmpeg_openmpt_module_get_current_order"];
-  _hxffmpeg_openmpt_module_get_current_pattern = Module["_hxffmpeg_openmpt_module_get_current_pattern"] = wasmExports["hxffmpeg_openmpt_module_get_current_pattern"];
-  _hxffmpeg_openmpt_module_get_current_row = Module["_hxffmpeg_openmpt_module_get_current_row"] = wasmExports["hxffmpeg_openmpt_module_get_current_row"];
-  _hxffmpeg_openmpt_module_get_current_playing_channels = Module["_hxffmpeg_openmpt_module_get_current_playing_channels"] = wasmExports["hxffmpeg_openmpt_module_get_current_playing_channels"];
-  _hxffmpeg_openmpt_module_get_current_channel_vu_mono = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_mono"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_mono"];
-  _hxffmpeg_openmpt_module_get_current_channel_vu_left = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_left"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_left"];
-  _hxffmpeg_openmpt_module_get_current_channel_vu_right = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_right"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_right"];
-  _hxffmpeg_openmpt_module_get_current_channel_vu_rear_left = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_rear_left"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_rear_left"];
-  _hxffmpeg_openmpt_module_get_current_channel_vu_rear_right = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_rear_right"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_rear_right"];
-  _hxffmpeg_openmpt_module_get_num_channels = Module["_hxffmpeg_openmpt_module_get_num_channels"] = wasmExports["hxffmpeg_openmpt_module_get_num_channels"];
-  _hxffmpeg_openmpt_module_get_num_orders = Module["_hxffmpeg_openmpt_module_get_num_orders"] = wasmExports["hxffmpeg_openmpt_module_get_num_orders"];
-  _hxffmpeg_openmpt_module_get_num_patterns = Module["_hxffmpeg_openmpt_module_get_num_patterns"] = wasmExports["hxffmpeg_openmpt_module_get_num_patterns"];
-  _hxffmpeg_openmpt_module_get_num_instruments = Module["_hxffmpeg_openmpt_module_get_num_instruments"] = wasmExports["hxffmpeg_openmpt_module_get_num_instruments"];
-  _hxffmpeg_openmpt_module_get_num_samples = Module["_hxffmpeg_openmpt_module_get_num_samples"] = wasmExports["hxffmpeg_openmpt_module_get_num_samples"];
-  _hxffmpeg_openmpt_module_get_subsong_name = Module["_hxffmpeg_openmpt_module_get_subsong_name"] = wasmExports["hxffmpeg_openmpt_module_get_subsong_name"];
-  _hxffmpeg_openmpt_module_get_channel_name = Module["_hxffmpeg_openmpt_module_get_channel_name"] = wasmExports["hxffmpeg_openmpt_module_get_channel_name"];
-  _hxffmpeg_openmpt_module_get_order_name = Module["_hxffmpeg_openmpt_module_get_order_name"] = wasmExports["hxffmpeg_openmpt_module_get_order_name"];
-  _hxffmpeg_openmpt_module_get_pattern_name = Module["_hxffmpeg_openmpt_module_get_pattern_name"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_name"];
-  _hxffmpeg_openmpt_module_get_instrument_name = Module["_hxffmpeg_openmpt_module_get_instrument_name"] = wasmExports["hxffmpeg_openmpt_module_get_instrument_name"];
-  _hxffmpeg_openmpt_module_get_sample_name = Module["_hxffmpeg_openmpt_module_get_sample_name"] = wasmExports["hxffmpeg_openmpt_module_get_sample_name"];
-  _hxffmpeg_openmpt_module_get_order_pattern = Module["_hxffmpeg_openmpt_module_get_order_pattern"] = wasmExports["hxffmpeg_openmpt_module_get_order_pattern"];
-  _hxffmpeg_openmpt_module_is_order_skip_entry = Module["_hxffmpeg_openmpt_module_is_order_skip_entry"] = wasmExports["hxffmpeg_openmpt_module_is_order_skip_entry"];
-  _hxffmpeg_openmpt_module_is_pattern_skip_item = Module["_hxffmpeg_openmpt_module_is_pattern_skip_item"] = wasmExports["hxffmpeg_openmpt_module_is_pattern_skip_item"];
-  _hxffmpeg_openmpt_module_is_order_stop_entry = Module["_hxffmpeg_openmpt_module_is_order_stop_entry"] = wasmExports["hxffmpeg_openmpt_module_is_order_stop_entry"];
-  _hxffmpeg_openmpt_module_is_pattern_stop_item = Module["_hxffmpeg_openmpt_module_is_pattern_stop_item"] = wasmExports["hxffmpeg_openmpt_module_is_pattern_stop_item"];
-  _hxffmpeg_openmpt_module_get_pattern_num_rows = Module["_hxffmpeg_openmpt_module_get_pattern_num_rows"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_num_rows"];
-  _hxffmpeg_openmpt_module_get_pattern_rows_per_beat = Module["_hxffmpeg_openmpt_module_get_pattern_rows_per_beat"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_rows_per_beat"];
-  _hxffmpeg_openmpt_module_get_pattern_rows_per_measure = Module["_hxffmpeg_openmpt_module_get_pattern_rows_per_measure"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_rows_per_measure"];
-  _hxffmpeg_openmpt_module_get_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_get_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_row_channel_command"];
-  _hxffmpeg_openmpt_module_format_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_format_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_format_pattern_row_channel_command"];
-  _hxffmpeg_openmpt_module_highlight_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_highlight_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_highlight_pattern_row_channel_command"];
-  _hxffmpeg_openmpt_module_format_pattern_row_channel = Module["_hxffmpeg_openmpt_module_format_pattern_row_channel"] = wasmExports["hxffmpeg_openmpt_module_format_pattern_row_channel"];
-  _hxffmpeg_openmpt_module_highlight_pattern_row_channel = Module["_hxffmpeg_openmpt_module_highlight_pattern_row_channel"] = wasmExports["hxffmpeg_openmpt_module_highlight_pattern_row_channel"];
-  _hxffmpeg_openmpt_module_get_ctls = Module["_hxffmpeg_openmpt_module_get_ctls"] = wasmExports["hxffmpeg_openmpt_module_get_ctls"];
-  _hxffmpeg_openmpt_module_ctl_get = Module["_hxffmpeg_openmpt_module_ctl_get"] = wasmExports["hxffmpeg_openmpt_module_ctl_get"];
-  _hxffmpeg_openmpt_module_ctl_get_boolean = Module["_hxffmpeg_openmpt_module_ctl_get_boolean"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_boolean"];
-  _hxffmpeg_openmpt_module_ctl_get_integer = Module["_hxffmpeg_openmpt_module_ctl_get_integer"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_integer"];
-  _hxffmpeg_openmpt_module_ctl_get_floatingpoint = Module["_hxffmpeg_openmpt_module_ctl_get_floatingpoint"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_floatingpoint"];
-  _hxffmpeg_openmpt_module_ctl_get_text = Module["_hxffmpeg_openmpt_module_ctl_get_text"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_text"];
-  _hxffmpeg_openmpt_module_ctl_set = Module["_hxffmpeg_openmpt_module_ctl_set"] = wasmExports["hxffmpeg_openmpt_module_ctl_set"];
-  _hxffmpeg_openmpt_module_ctl_set_boolean = Module["_hxffmpeg_openmpt_module_ctl_set_boolean"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_boolean"];
-  _hxffmpeg_openmpt_module_ctl_set_integer = Module["_hxffmpeg_openmpt_module_ctl_set_integer"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_integer"];
-  _hxffmpeg_openmpt_module_ctl_set_floatingpoint = Module["_hxffmpeg_openmpt_module_ctl_set_floatingpoint"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_floatingpoint"];
-  _hxffmpeg_openmpt_module_ctl_set_text = Module["_hxffmpeg_openmpt_module_ctl_set_text"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_text"];
-  _hxffmpeg_openmpt_module_ext_create = Module["_hxffmpeg_openmpt_module_ext_create"] = wasmExports["hxffmpeg_openmpt_module_ext_create"];
-  _hxffmpeg_openmpt_module_ext_create_from_memory = Module["_hxffmpeg_openmpt_module_ext_create_from_memory"] = wasmExports["hxffmpeg_openmpt_module_ext_create_from_memory"];
-  _hxffmpeg_openmpt_module_ext_destroy = Module["_hxffmpeg_openmpt_module_ext_destroy"] = wasmExports["hxffmpeg_openmpt_module_ext_destroy"];
-  _hxffmpeg_openmpt_module_ext_get_module = Module["_hxffmpeg_openmpt_module_ext_get_module"] = wasmExports["hxffmpeg_openmpt_module_ext_get_module"];
-  _hxffmpeg_openmpt_module_ext_get_interface = Module["_hxffmpeg_openmpt_module_ext_get_interface"] = wasmExports["hxffmpeg_openmpt_module_ext_get_interface"];
   __ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC2ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
-  __ZNK16hxffmpeg_openmpt9exception4whatEv = Module["__ZNK16hxffmpeg_openmpt9exception4whatEv"] = wasmExports["_ZNK16hxffmpeg_openmpt9exception4whatEv"];
   __ZN16hxffmpeg_openmpt9exceptionC2ERKS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionC2ERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC2ERKS0_"];
   __ZN16hxffmpeg_openmpt9exceptionC2EOS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionC2EOS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC2EOS0_"];
   __ZN16hxffmpeg_openmpt9exceptionaSERKS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionaSERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionaSERKS0_"];
   __ZN16hxffmpeg_openmpt9exceptionaSEOS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionaSEOS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionaSEOS0_"];
+  __ZN16hxffmpeg_openmpt9exceptionD2Ev = Module["__ZN16hxffmpeg_openmpt9exceptionD2Ev"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionD2Ev"];
   __ZN16hxffmpeg_openmpt9exceptionD0Ev = Module["__ZN16hxffmpeg_openmpt9exceptionD0Ev"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionD0Ev"];
+  __ZN16hxffmpeg_openmpt9exceptionD1Ev = Module["__ZN16hxffmpeg_openmpt9exceptionD1Ev"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionD1Ev"];
+  __ZNK16hxffmpeg_openmpt9exception4whatEv = Module["__ZNK16hxffmpeg_openmpt9exception4whatEv"] = wasmExports["_ZNK16hxffmpeg_openmpt9exception4whatEv"];
+  __ZN16hxffmpeg_openmpt19get_library_versionEv = Module["__ZN16hxffmpeg_openmpt19get_library_versionEv"] = wasmExports["_ZN16hxffmpeg_openmpt19get_library_versionEv"];
+  __ZN16hxffmpeg_openmpt16get_core_versionEv = Module["__ZN16hxffmpeg_openmpt16get_core_versionEv"] = wasmExports["_ZN16hxffmpeg_openmpt16get_core_versionEv"];
+  __ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6string3getERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
   __ZN16hxffmpeg_openmpt24get_supported_extensionsEv = Module["__ZN16hxffmpeg_openmpt24get_supported_extensionsEv"] = wasmExports["_ZN16hxffmpeg_openmpt24get_supported_extensionsEv"];
   __ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt22is_extension_supportedERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE"];
   __ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE = Module["__ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt23is_extension_supported2ENSt3__217basic_string_viewIcNS0_11char_traitsIcEEEE"];
@@ -14680,6 +14686,7 @@ function assignWasmExports(wasmExports) {
   __ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem = Module["__ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem"] = wasmExports["_ZN16hxffmpeg_openmpt17probe_file_headerEyPKSt4bytem"];
   __ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm = Module["__ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm"] = wasmExports["_ZN16hxffmpeg_openmpt17probe_file_headerEyPKhm"];
   __ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE = Module["__ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt17probe_file_headerEyRNSt3__213basic_istreamIcNS0_11char_traitsIcEEEE"];
+  __ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE = Module["__ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC1ERKNSt3__212basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"];
   __ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"];
   __ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2ERKNSt3__26vectorISt4byteNS1_9allocatorIS3_EEEERNS1_13basic_ostreamIcNS1_11char_traitsIcEEEERKNS1_3mapINS1_12basic_stringIcSB_NS4_IcEEEESH_NS1_4lessISH_EENS4_INS1_4pairIKSH_SH_EEEEEE"];
   __ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC2EPKSt4byteS3_RNSt3__213basic_ostreamIcNS4_11char_traitsIcEEEERKNS4_3mapINS4_12basic_stringIcS7_NS4_9allocatorIcEEEESE_NS4_4lessISE_EENSC_INS4_4pairIKSE_SE_EEEEEE"];
@@ -14804,6 +14811,104 @@ function assignWasmExports(wasmExports) {
   __ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE = Module["__ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"] = wasmExports["_ZN16hxffmpeg_openmpt6moduleC1ERNSt3__213basic_istreamIcNS1_11char_traitsIcEEEERNS1_13basic_ostreamIcS4_EERKNS1_3mapINS1_12basic_stringIcS4_NS1_9allocatorIcEEEESE_NS1_4lessISE_EENSC_INS1_4pairIKSE_SE_EEEEEE"];
   __ZN16hxffmpeg_openmpt9exceptionC1EOS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionC1EOS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC1EOS0_"];
   __ZN16hxffmpeg_openmpt9exceptionC1ERKS0_ = Module["__ZN16hxffmpeg_openmpt9exceptionC1ERKS0_"] = wasmExports["_ZN16hxffmpeg_openmpt9exceptionC1ERKS0_"];
+  _hxffmpeg_openmpt_get_library_version = Module["_hxffmpeg_openmpt_get_library_version"] = wasmExports["hxffmpeg_openmpt_get_library_version"];
+  _hxffmpeg_openmpt_get_core_version = Module["_hxffmpeg_openmpt_get_core_version"] = wasmExports["hxffmpeg_openmpt_get_core_version"];
+  _hxffmpeg_openmpt_get_string = Module["_hxffmpeg_openmpt_get_string"] = wasmExports["hxffmpeg_openmpt_get_string"];
+  _hxffmpeg_openmpt_get_supported_extensions = Module["_hxffmpeg_openmpt_get_supported_extensions"] = wasmExports["hxffmpeg_openmpt_get_supported_extensions"];
+  _hxffmpeg_openmpt_log_func_default = Module["_hxffmpeg_openmpt_log_func_default"] = wasmExports["hxffmpeg_openmpt_log_func_default"];
+  _hxffmpeg_openmpt_log_func_silent = Module["_hxffmpeg_openmpt_log_func_silent"] = wasmExports["hxffmpeg_openmpt_log_func_silent"];
+  _hxffmpeg_openmpt_error_is_transient = Module["_hxffmpeg_openmpt_error_is_transient"] = wasmExports["hxffmpeg_openmpt_error_is_transient"];
+  _hxffmpeg_openmpt_error_string = Module["_hxffmpeg_openmpt_error_string"] = wasmExports["hxffmpeg_openmpt_error_string"];
+  _hxffmpeg_openmpt_error_func_default = Module["_hxffmpeg_openmpt_error_func_default"] = wasmExports["hxffmpeg_openmpt_error_func_default"];
+  _hxffmpeg_openmpt_error_func_log = Module["_hxffmpeg_openmpt_error_func_log"] = wasmExports["hxffmpeg_openmpt_error_func_log"];
+  _hxffmpeg_openmpt_error_func_store = Module["_hxffmpeg_openmpt_error_func_store"] = wasmExports["hxffmpeg_openmpt_error_func_store"];
+  _hxffmpeg_openmpt_error_func_ignore = Module["_hxffmpeg_openmpt_error_func_ignore"] = wasmExports["hxffmpeg_openmpt_error_func_ignore"];
+  _hxffmpeg_openmpt_error_func_errno = Module["_hxffmpeg_openmpt_error_func_errno"] = wasmExports["hxffmpeg_openmpt_error_func_errno"];
+  _hxffmpeg_openmpt_error_func_errno_userdata = Module["_hxffmpeg_openmpt_error_func_errno_userdata"] = wasmExports["hxffmpeg_openmpt_error_func_errno_userdata"];
+  _hxffmpeg_openmpt_could_open_probability = Module["_hxffmpeg_openmpt_could_open_probability"] = wasmExports["hxffmpeg_openmpt_could_open_probability"];
+  _hxffmpeg_openmpt_could_open_probability2 = Module["_hxffmpeg_openmpt_could_open_probability2"] = wasmExports["hxffmpeg_openmpt_could_open_probability2"];
+  _hxffmpeg_openmpt_could_open_propability = Module["_hxffmpeg_openmpt_could_open_propability"] = wasmExports["hxffmpeg_openmpt_could_open_propability"];
+  _hxffmpeg_openmpt_probe_file_header = Module["_hxffmpeg_openmpt_probe_file_header"] = wasmExports["hxffmpeg_openmpt_probe_file_header"];
+  _hxffmpeg_openmpt_probe_file_header_from_stream = Module["_hxffmpeg_openmpt_probe_file_header_from_stream"] = wasmExports["hxffmpeg_openmpt_probe_file_header_from_stream"];
+  _hxffmpeg_openmpt_module_create = Module["_hxffmpeg_openmpt_module_create"] = wasmExports["hxffmpeg_openmpt_module_create"];
+  _hxffmpeg_openmpt_module_create2 = Module["_hxffmpeg_openmpt_module_create2"] = wasmExports["hxffmpeg_openmpt_module_create2"];
+  _hxffmpeg_openmpt_module_create_from_memory = Module["_hxffmpeg_openmpt_module_create_from_memory"] = wasmExports["hxffmpeg_openmpt_module_create_from_memory"];
+  _hxffmpeg_openmpt_module_set_log_func = Module["_hxffmpeg_openmpt_module_set_log_func"] = wasmExports["hxffmpeg_openmpt_module_set_log_func"];
+  _hxffmpeg_openmpt_module_set_error_func = Module["_hxffmpeg_openmpt_module_set_error_func"] = wasmExports["hxffmpeg_openmpt_module_set_error_func"];
+  _hxffmpeg_openmpt_module_error_get_last = Module["_hxffmpeg_openmpt_module_error_get_last"] = wasmExports["hxffmpeg_openmpt_module_error_get_last"];
+  _hxffmpeg_openmpt_module_error_get_last_message = Module["_hxffmpeg_openmpt_module_error_get_last_message"] = wasmExports["hxffmpeg_openmpt_module_error_get_last_message"];
+  _hxffmpeg_openmpt_module_error_set_last = Module["_hxffmpeg_openmpt_module_error_set_last"] = wasmExports["hxffmpeg_openmpt_module_error_set_last"];
+  _hxffmpeg_openmpt_module_error_clear = Module["_hxffmpeg_openmpt_module_error_clear"] = wasmExports["hxffmpeg_openmpt_module_error_clear"];
+  _hxffmpeg_openmpt_module_get_selected_subsong = Module["_hxffmpeg_openmpt_module_get_selected_subsong"] = wasmExports["hxffmpeg_openmpt_module_get_selected_subsong"];
+  _hxffmpeg_openmpt_module_get_restart_order = Module["_hxffmpeg_openmpt_module_get_restart_order"] = wasmExports["hxffmpeg_openmpt_module_get_restart_order"];
+  _hxffmpeg_openmpt_module_get_restart_row = Module["_hxffmpeg_openmpt_module_get_restart_row"] = wasmExports["hxffmpeg_openmpt_module_get_restart_row"];
+  _hxffmpeg_openmpt_module_set_repeat_count = Module["_hxffmpeg_openmpt_module_set_repeat_count"] = wasmExports["hxffmpeg_openmpt_module_set_repeat_count"];
+  _hxffmpeg_openmpt_module_get_repeat_count = Module["_hxffmpeg_openmpt_module_get_repeat_count"] = wasmExports["hxffmpeg_openmpt_module_get_repeat_count"];
+  _hxffmpeg_openmpt_module_get_time_at_position = Module["_hxffmpeg_openmpt_module_get_time_at_position"] = wasmExports["hxffmpeg_openmpt_module_get_time_at_position"];
+  _hxffmpeg_openmpt_module_set_position_order_row = Module["_hxffmpeg_openmpt_module_set_position_order_row"] = wasmExports["hxffmpeg_openmpt_module_set_position_order_row"];
+  _hxffmpeg_openmpt_module_get_render_param = Module["_hxffmpeg_openmpt_module_get_render_param"] = wasmExports["hxffmpeg_openmpt_module_get_render_param"];
+  _hxffmpeg_openmpt_module_set_render_param = Module["_hxffmpeg_openmpt_module_set_render_param"] = wasmExports["hxffmpeg_openmpt_module_set_render_param"];
+  _hxffmpeg_openmpt_module_read_mono = Module["_hxffmpeg_openmpt_module_read_mono"] = wasmExports["hxffmpeg_openmpt_module_read_mono"];
+  _hxffmpeg_openmpt_module_read_stereo = Module["_hxffmpeg_openmpt_module_read_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_stereo"];
+  _hxffmpeg_openmpt_module_read_quad = Module["_hxffmpeg_openmpt_module_read_quad"] = wasmExports["hxffmpeg_openmpt_module_read_quad"];
+  _hxffmpeg_openmpt_module_read_float_stereo = Module["_hxffmpeg_openmpt_module_read_float_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_float_stereo"];
+  _hxffmpeg_openmpt_module_read_float_quad = Module["_hxffmpeg_openmpt_module_read_float_quad"] = wasmExports["hxffmpeg_openmpt_module_read_float_quad"];
+  _hxffmpeg_openmpt_module_read_interleaved_stereo = Module["_hxffmpeg_openmpt_module_read_interleaved_stereo"] = wasmExports["hxffmpeg_openmpt_module_read_interleaved_stereo"];
+  _hxffmpeg_openmpt_module_read_interleaved_quad = Module["_hxffmpeg_openmpt_module_read_interleaved_quad"] = wasmExports["hxffmpeg_openmpt_module_read_interleaved_quad"];
+  _hxffmpeg_openmpt_module_get_metadata_keys = Module["_hxffmpeg_openmpt_module_get_metadata_keys"] = wasmExports["hxffmpeg_openmpt_module_get_metadata_keys"];
+  _hxffmpeg_openmpt_module_get_current_estimated_bpm = Module["_hxffmpeg_openmpt_module_get_current_estimated_bpm"] = wasmExports["hxffmpeg_openmpt_module_get_current_estimated_bpm"];
+  _hxffmpeg_openmpt_module_get_current_speed = Module["_hxffmpeg_openmpt_module_get_current_speed"] = wasmExports["hxffmpeg_openmpt_module_get_current_speed"];
+  _hxffmpeg_openmpt_module_get_current_tempo = Module["_hxffmpeg_openmpt_module_get_current_tempo"] = wasmExports["hxffmpeg_openmpt_module_get_current_tempo"];
+  _hxffmpeg_openmpt_module_get_current_tempo2 = Module["_hxffmpeg_openmpt_module_get_current_tempo2"] = wasmExports["hxffmpeg_openmpt_module_get_current_tempo2"];
+  _hxffmpeg_openmpt_module_get_current_order = Module["_hxffmpeg_openmpt_module_get_current_order"] = wasmExports["hxffmpeg_openmpt_module_get_current_order"];
+  _hxffmpeg_openmpt_module_get_current_pattern = Module["_hxffmpeg_openmpt_module_get_current_pattern"] = wasmExports["hxffmpeg_openmpt_module_get_current_pattern"];
+  _hxffmpeg_openmpt_module_get_current_row = Module["_hxffmpeg_openmpt_module_get_current_row"] = wasmExports["hxffmpeg_openmpt_module_get_current_row"];
+  _hxffmpeg_openmpt_module_get_current_playing_channels = Module["_hxffmpeg_openmpt_module_get_current_playing_channels"] = wasmExports["hxffmpeg_openmpt_module_get_current_playing_channels"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_mono = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_mono"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_mono"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_left = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_left"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_left"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_right = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_right"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_right"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_rear_left = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_rear_left"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_rear_left"];
+  _hxffmpeg_openmpt_module_get_current_channel_vu_rear_right = Module["_hxffmpeg_openmpt_module_get_current_channel_vu_rear_right"] = wasmExports["hxffmpeg_openmpt_module_get_current_channel_vu_rear_right"];
+  _hxffmpeg_openmpt_module_get_num_channels = Module["_hxffmpeg_openmpt_module_get_num_channels"] = wasmExports["hxffmpeg_openmpt_module_get_num_channels"];
+  _hxffmpeg_openmpt_module_get_num_orders = Module["_hxffmpeg_openmpt_module_get_num_orders"] = wasmExports["hxffmpeg_openmpt_module_get_num_orders"];
+  _hxffmpeg_openmpt_module_get_num_patterns = Module["_hxffmpeg_openmpt_module_get_num_patterns"] = wasmExports["hxffmpeg_openmpt_module_get_num_patterns"];
+  _hxffmpeg_openmpt_module_get_num_instruments = Module["_hxffmpeg_openmpt_module_get_num_instruments"] = wasmExports["hxffmpeg_openmpt_module_get_num_instruments"];
+  _hxffmpeg_openmpt_module_get_num_samples = Module["_hxffmpeg_openmpt_module_get_num_samples"] = wasmExports["hxffmpeg_openmpt_module_get_num_samples"];
+  _hxffmpeg_openmpt_module_get_subsong_name = Module["_hxffmpeg_openmpt_module_get_subsong_name"] = wasmExports["hxffmpeg_openmpt_module_get_subsong_name"];
+  _hxffmpeg_openmpt_module_get_channel_name = Module["_hxffmpeg_openmpt_module_get_channel_name"] = wasmExports["hxffmpeg_openmpt_module_get_channel_name"];
+  _hxffmpeg_openmpt_module_get_order_name = Module["_hxffmpeg_openmpt_module_get_order_name"] = wasmExports["hxffmpeg_openmpt_module_get_order_name"];
+  _hxffmpeg_openmpt_module_get_pattern_name = Module["_hxffmpeg_openmpt_module_get_pattern_name"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_name"];
+  _hxffmpeg_openmpt_module_get_instrument_name = Module["_hxffmpeg_openmpt_module_get_instrument_name"] = wasmExports["hxffmpeg_openmpt_module_get_instrument_name"];
+  _hxffmpeg_openmpt_module_get_sample_name = Module["_hxffmpeg_openmpt_module_get_sample_name"] = wasmExports["hxffmpeg_openmpt_module_get_sample_name"];
+  _hxffmpeg_openmpt_module_get_order_pattern = Module["_hxffmpeg_openmpt_module_get_order_pattern"] = wasmExports["hxffmpeg_openmpt_module_get_order_pattern"];
+  _hxffmpeg_openmpt_module_is_order_skip_entry = Module["_hxffmpeg_openmpt_module_is_order_skip_entry"] = wasmExports["hxffmpeg_openmpt_module_is_order_skip_entry"];
+  _hxffmpeg_openmpt_module_is_pattern_skip_item = Module["_hxffmpeg_openmpt_module_is_pattern_skip_item"] = wasmExports["hxffmpeg_openmpt_module_is_pattern_skip_item"];
+  _hxffmpeg_openmpt_module_is_order_stop_entry = Module["_hxffmpeg_openmpt_module_is_order_stop_entry"] = wasmExports["hxffmpeg_openmpt_module_is_order_stop_entry"];
+  _hxffmpeg_openmpt_module_is_pattern_stop_item = Module["_hxffmpeg_openmpt_module_is_pattern_stop_item"] = wasmExports["hxffmpeg_openmpt_module_is_pattern_stop_item"];
+  _hxffmpeg_openmpt_module_get_pattern_num_rows = Module["_hxffmpeg_openmpt_module_get_pattern_num_rows"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_num_rows"];
+  _hxffmpeg_openmpt_module_get_pattern_rows_per_beat = Module["_hxffmpeg_openmpt_module_get_pattern_rows_per_beat"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_rows_per_beat"];
+  _hxffmpeg_openmpt_module_get_pattern_rows_per_measure = Module["_hxffmpeg_openmpt_module_get_pattern_rows_per_measure"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_rows_per_measure"];
+  _hxffmpeg_openmpt_module_get_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_get_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_get_pattern_row_channel_command"];
+  _hxffmpeg_openmpt_module_format_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_format_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_format_pattern_row_channel_command"];
+  _hxffmpeg_openmpt_module_highlight_pattern_row_channel_command = Module["_hxffmpeg_openmpt_module_highlight_pattern_row_channel_command"] = wasmExports["hxffmpeg_openmpt_module_highlight_pattern_row_channel_command"];
+  _hxffmpeg_openmpt_module_format_pattern_row_channel = Module["_hxffmpeg_openmpt_module_format_pattern_row_channel"] = wasmExports["hxffmpeg_openmpt_module_format_pattern_row_channel"];
+  _hxffmpeg_openmpt_module_highlight_pattern_row_channel = Module["_hxffmpeg_openmpt_module_highlight_pattern_row_channel"] = wasmExports["hxffmpeg_openmpt_module_highlight_pattern_row_channel"];
+  _hxffmpeg_openmpt_module_get_ctls = Module["_hxffmpeg_openmpt_module_get_ctls"] = wasmExports["hxffmpeg_openmpt_module_get_ctls"];
+  _hxffmpeg_openmpt_module_ctl_get = Module["_hxffmpeg_openmpt_module_ctl_get"] = wasmExports["hxffmpeg_openmpt_module_ctl_get"];
+  _hxffmpeg_openmpt_module_ctl_get_boolean = Module["_hxffmpeg_openmpt_module_ctl_get_boolean"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_boolean"];
+  _hxffmpeg_openmpt_module_ctl_get_integer = Module["_hxffmpeg_openmpt_module_ctl_get_integer"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_integer"];
+  _hxffmpeg_openmpt_module_ctl_get_floatingpoint = Module["_hxffmpeg_openmpt_module_ctl_get_floatingpoint"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_floatingpoint"];
+  _hxffmpeg_openmpt_module_ctl_get_text = Module["_hxffmpeg_openmpt_module_ctl_get_text"] = wasmExports["hxffmpeg_openmpt_module_ctl_get_text"];
+  _hxffmpeg_openmpt_module_ctl_set = Module["_hxffmpeg_openmpt_module_ctl_set"] = wasmExports["hxffmpeg_openmpt_module_ctl_set"];
+  _hxffmpeg_openmpt_module_ctl_set_boolean = Module["_hxffmpeg_openmpt_module_ctl_set_boolean"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_boolean"];
+  _hxffmpeg_openmpt_module_ctl_set_integer = Module["_hxffmpeg_openmpt_module_ctl_set_integer"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_integer"];
+  _hxffmpeg_openmpt_module_ctl_set_floatingpoint = Module["_hxffmpeg_openmpt_module_ctl_set_floatingpoint"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_floatingpoint"];
+  _hxffmpeg_openmpt_module_ctl_set_text = Module["_hxffmpeg_openmpt_module_ctl_set_text"] = wasmExports["hxffmpeg_openmpt_module_ctl_set_text"];
+  _hxffmpeg_openmpt_module_ext_create = Module["_hxffmpeg_openmpt_module_ext_create"] = wasmExports["hxffmpeg_openmpt_module_ext_create"];
+  _hxffmpeg_openmpt_module_ext_create_from_memory = Module["_hxffmpeg_openmpt_module_ext_create_from_memory"] = wasmExports["hxffmpeg_openmpt_module_ext_create_from_memory"];
+  _hxffmpeg_openmpt_module_ext_destroy = Module["_hxffmpeg_openmpt_module_ext_destroy"] = wasmExports["hxffmpeg_openmpt_module_ext_destroy"];
+  _hxffmpeg_openmpt_module_ext_get_module = Module["_hxffmpeg_openmpt_module_ext_get_module"] = wasmExports["hxffmpeg_openmpt_module_ext_get_module"];
+  _hxffmpeg_openmpt_module_ext_get_interface = Module["_hxffmpeg_openmpt_module_ext_get_interface"] = wasmExports["hxffmpeg_openmpt_module_ext_get_interface"];
   _emwgpuCreateBindGroup = wasmExports["emwgpuCreateBindGroup"];
   _emwgpuCreateBindGroupLayout = wasmExports["emwgpuCreateBindGroupLayout"];
   _emwgpuCreateCommandBuffer = wasmExports["emwgpuCreateCommandBuffer"];
@@ -15005,6 +15110,7 @@ function assignWasmImports() {
     /** @export */ emscripten_audio_worklet_post_function_vii: _emscripten_audio_worklet_post_function_vii,
     /** @export */ emscripten_cancel_main_loop: _emscripten_cancel_main_loop,
     /** @export */ emscripten_check_blocking_allowed: _emscripten_check_blocking_allowed,
+    /** @export */ emscripten_clear_timeout: _emscripten_clear_timeout,
     /** @export */ emscripten_create_audio_context: _emscripten_create_audio_context,
     /** @export */ emscripten_create_wasm_audio_worklet_node: _emscripten_create_wasm_audio_worklet_node,
     /** @export */ emscripten_create_wasm_audio_worklet_processor_async: _emscripten_create_wasm_audio_worklet_processor_async,
@@ -15303,6 +15409,7 @@ function assignWasmImports() {
     /** @export */ emscripten_glViewport: _emscripten_glViewport,
     /** @export */ emscripten_glWaitSync: _emscripten_glWaitSync,
     /** @export */ emscripten_has_asyncify: _emscripten_has_asyncify,
+    /** @export */ emscripten_lock_orientation: _emscripten_lock_orientation,
     /** @export */ emscripten_num_logical_cores: _emscripten_num_logical_cores,
     /** @export */ emscripten_out: _emscripten_out,
     /** @export */ emscripten_request_fullscreen_strategy: _emscripten_request_fullscreen_strategy,
@@ -15332,6 +15439,7 @@ function assignWasmImports() {
     /** @export */ emscripten_set_window_title: _emscripten_set_window_title,
     /** @export */ emscripten_sleep: _emscripten_sleep,
     /** @export */ emscripten_start_fetch: _emscripten_start_fetch,
+    /** @export */ emscripten_unlock_orientation: _emscripten_unlock_orientation,
     /** @export */ emscripten_unwind_to_js_event_loop: _emscripten_unwind_to_js_event_loop,
     /** @export */ emscripten_webgl_create_context: _emscripten_webgl_create_context,
     /** @export */ emscripten_webgl_destroy_context: _emscripten_webgl_destroy_context,
