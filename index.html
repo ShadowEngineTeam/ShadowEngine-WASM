@@ -23,13 +23,9 @@
 		#content { background: #000000; width: 100%; height: 100%; color: #ffffff; font: 20px sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
 		#canvas { position: absolute; top: 0; left: 0; outline: none; }
 		#landscapePrompt { position: fixed; top: 10%; left: 10%; width: 80%; z-index: 2; padding: 16px; border: 1px solid #888; border-radius: 12px; background: #181818; color: white; font: 600 18px/1.4 sans-serif; }
-		#status { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-		#status[hidden] { display: none; }
-		#statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #333333; overflow: hidden; }
-		#statusFill { width: 0; height: 100%; border-radius: 3px; background: #ffffff; }
-		#statusBar.indeterminate #statusFill { width: 35%; animation: statusSlide 1.1s ease-in-out infinite; }
-		@keyframes statusSlide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 	</style>
+	<link rel="stylesheet" href="./loading.css">
+	<link rel="stylesheet" href="./preloader/backend.FunkinPreloader.css">
 
 </head>
 <body>
@@ -38,6 +34,7 @@
 		<div id="status" hidden>
 			<div id="statusLabel"></div>
 			<div id="statusBar"><div id="statusFill"></div></div>
+			<div id="statusPercent"></div>
 		</div>
 		<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault ()"></canvas>
 	</div>
@@ -801,15 +798,21 @@
 
 		var container = document.getElementById ("content");
 		var loadingBox = document.getElementById ("status");
+		// SDL hides everything in the body but the canvas when the game opens its window
+		document.documentElement.appendChild (loadingBox);
 		var loadingLabel = document.getElementById ("statusLabel");
 		var loadingBar = document.getElementById ("statusBar");
 		var loadingFill = document.getElementById ("statusFill");
+		var loadingPercent = document.getElementById ("statusPercent");
+
 
 		// progress is 0 to 1, or left out for a bar that just keeps moving
 		function setLoading (text, progress)
 		{
 			loadingBox.hidden = !text;
-			loadingLabel.textContent = text || "";
+			if (!text) return;
+			loadingLabel.textContent = text;
+			loadingPercent.textContent = progress == null ? "" : Math.floor (Math.min (1, progress) * 100) + "%";
 
 			if (progress == null)
 			{
@@ -823,6 +826,9 @@
 			}
 		}
 
+		// For lime.utils.Preloader. The game takes the loading screen down once it is ready, with no text
+		Module.limeSetLoading = setLoading;
+
 		// Downloads the .wasm ourselves so there is something to show while it comes in. A file the browser has cached
 		// finishes before SHOW_AFTER, so the text only appears when there is really something to wait for.
 		var SHOW_AFTER = 250;
@@ -831,6 +837,9 @@
 		{
 			return (bytes / 1048576).toFixed (1) + " MB";
 		}
+
+		// The build puts the size of the .wasm here. A server that compresses it, as GitHub Pages does, only tells the compressed size
+		var wasmSize = 171130238;
 
 		Module.instantiateWasm = function (imports, onInstance)
 		{
@@ -841,7 +850,7 @@
 			{
 				if (!showing) return;
 
-				// The full size is left out when it is not known, as with a Content-Encoding, where the length is the
+				// The full size is left out when it is not known: with a Content-Encoding and no wasmSize the length is the
 				// compressed size and the bytes read here are not
 				setLoading ("Downloading WASM... " + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : ""), total > 0 ? loaded / total : null);
 			}
@@ -871,7 +880,8 @@
 					if (!response.body)
 						return await WebAssembly.instantiate (await response.arrayBuffer (), imports);
 
-					if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
+					if (wasmSize) total = wasmSize;
+					else if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
 
 					// A cloned stream can buffer the entire download when compilation falls behind.
 					if ((navigator.maxTouchPoints > 0 || matchMedia ("(any-pointer: coarse)").matches) && typeof TransformStream !== "undefined")
@@ -940,7 +950,7 @@
 			download (1).then (function (result)
 			{
 				clearTimeout (timer);
-				setLoading ("");
+				setLoading ("Starting...", null);
 				onInstance (result.instance, result.module);
 			}, function (error)
 			{
