@@ -1,0 +1,9 @@
+/* OpenFL's loading screen, for a project without a preloader of its own. It takes the place of Lime's. The ring of the logo
+   turns with only transform, which the browser keeps moving while the game keeps the page busy */
+#status { gap: 18px; padding-bottom: 0; font-weight: 300; }
+#status:before, #status:after { content: ""; order: -1; width: min(180px, 40vh); height: min(180px, 40vh); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Ccircle cx='256' cy='256' r='198.2' fill='none' stroke='%2324afc4' stroke-opacity='.51' stroke-width='34'/%3E%3Cg transform='matrix(2.8603073 0 0 2.8603073 -310.151 -2004.452)' fill='%2324afc4' stroke='%2324afc4'%3E%3Cpath transform='matrix(1.7276842 0 0 -1.7276842 204.67111 757.16909)' d='M-.759-.108L-21.223 0v-36.728h7.759l.031 15.372h12.195l-.032 5.16h-12.194v10.114H0z'/%3E%3Cpath transform='matrix(1.7276842 0 0 -1.7276842 224.2475 756.80127)' d='M-1.158 0h-7.129v-29.9c0-4.427.486-7.04 6.988-7.04h6.044l.92 5.163h-6.058c-1.006.118-.721 1.031-.765 2.178z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+#status:after { margin-top: calc(-18px - min(180px, 40vh)); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='none' stroke='%2324afc4' stroke-width='34'%3E%3Cpath d='M281.023 59.374c97.644 12.302 173.167 95.644 173.167 196.626S378.667 440.324 281.023 452.626'/%3E%3Cpath d='M230.977 452.626C133.332 440.324 57.81 356.982 57.81 256S133.332 71.676 230.977 59.374'/%3E%3C/g%3E%3C/svg%3E"); animation: openflRing 2.4s linear infinite; }
+@keyframes openflRing { to { transform: rotate(360deg); } }
+#statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: rgba(36, 175, 196, 0.25); }
+#statusFill { border-radius: 3px; background: #24afc4; }
+#statusDots { display: none; }
