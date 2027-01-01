@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+	<title>Shadow Code</title>
+	<style>html,body,#workbench{width:100%;height:100%;margin:0;overflow:hidden}body{background:#1f1f1f}#startup{z-index:1000;box-sizing:border-box;color:#ccc;text-align:center;background:#1f1f1f;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:32px;font:14px Segoe UI,system-ui,sans-serif;display:flex;position:fixed;inset:0}#startup[hidden],#startup-spinner[hidden]{display:none}#startup-spinner{width:104px;height:104px}#startup pre{box-sizing:border-box;text-align:left;user-select:text;background:#181818;max-width:100%;max-height:40%;margin:0;padding:12px;font-size:12px;overflow:auto}#startup pre:empty,#startup button[hidden]{display:none}#startup button{color:#fff;font:inherit;cursor:pointer;background:#0078d4;border:0;padding:6px 16px}#startup-title-bar{app-region:drag;height:35px;position:absolute;top:0;left:0;right:0}#window-controls{z-index:3000;app-region:no-drag;height:35px;display:flex;position:fixed;top:0;right:0}#window-controls[hidden]{display:none}#window-controls button{width:46px;height:100%;color:var(--vscode-titleBar-activeForeground,#ccc);background:0 0;border:0;padding:0;font:10px Segoe Fluent Icons,Segoe MDL2 Assets}#window-controls button:hover{background:#80808040}#window-controls #window-close:hover{color:#fff;background:#e81123}#window-resize-top{z-index:3001;cursor:ns-resize;app-region:no-drag;height:4px;position:fixed;top:0;left:0;right:0}</style>
+  <script type="module" crossorigin src="./assets/index-2N9KF1Tq.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DA8wNE1Y.css">
+</head>
+<body>
+	<div id="workbench"></div>
+	<div id="startup">
+		<div id="startup-title-bar"></div>
+		<img id="startup-spinner" role="status" alt="Loading" src="./assets/logo-mMZrPwQn.svg" />
+		<div id="startup-message"></div>
+		<pre id="startup-details"></pre>
+		<button id="startup-retry" hidden onclick="location.reload()">Try again</button>
+	</div>
+	<div id="window-controls" hidden>
+		<button id="window-minimize" aria-label="Minimize" tabindex="-1">&#xE921;</button>
+		<button id="window-maximize" aria-label="Maximize" tabindex="-1">&#xE922;</button>
+		<button id="window-close" aria-label="Close" tabindex="-1">&#xE8BB;</button>
+	</div>
+	<div id="window-resize-top" hidden></div>
+	<script>
+		// Lives here so it still works when the main script can't load
+		window.showStartupError = function (message, details) {
+			// The app on Android shows its icon until this
+			window.shadowCodeApp?.setBarColor('#1f1f1f');
+			document.getElementById('startup').hidden = false;
+			document.getElementById('startup-spinner').hidden = true;
+			document.getElementById('startup-message').textContent = message;
+			document.getElementById('startup-details').textContent = details || '';
+			document.getElementById('startup-retry').hidden = false;
+		};
+	</script>
+	<script>
+		// Here so the window buttons work before the editor has loaded, or when it can't
+		(function () {
+			const params = new URLSearchParams(location.hash.slice(1));
+			const controls = document.getElementById('window-controls');
+			const maximize = document.getElementById('window-maximize');
+			const resizer = document.getElementById('window-resize-top');
+			let timeout;
+
+			// Not over the WebSocket, its requests can wait behind thousands of others
+			async function request(method) {
+				const url = `http://127.0.0.1:${params.get('port')}/bridge/request?token=${params.get('token')}`;
+				const response = await fetch(url, {method: 'POST', body: JSON.stringify({id: 0, method: method})});
+				return (await response.json()).result;
+			}
+
+			async function update() {
+				// The web version has none
+				if (!params.has('port'))
+					return;
+
+				const state = await request('window.state');
+				controls.hidden = !state.customFrame;
+				resizer.hidden = !state.customFrame || state.maximized;
+				maximize.textContent = state.maximized ? '\uE923' : '\uE922';
+				maximize.ariaLabel = state.maximized ? 'Restore' : 'Maximize';
+			}
+
+			document.getElementById('window-minimize').onclick = () => request('window.minimize');
+			maximize.onclick = () => request('window.toggleMaximize');
+			document.getElementById('window-close').onclick = () => request('window.close');
+			resizer.onmousedown = () => request('window.resizeTop');
+			// Keeps the focus where it was, like native window buttons
+			controls.onmousedown = (event) => event.preventDefault();
+
+			window.addEventListener('resize', () => {
+				clearTimeout(timeout);
+				timeout = setTimeout(update, 50);
+			});
+
+			update();
+		})();
+	</script>
+</body>
+</html>
