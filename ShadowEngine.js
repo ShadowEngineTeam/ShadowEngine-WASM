@@ -1450,7 +1450,7 @@ var UTF8ToString_cache = {};
   ptr >>>= 0;
   // Only cache full string reads (when maxBytesToRead is omitted).
   // We use `== null` here since its shorter than `=== undefined`
-  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 14933330;
+  var useCache = maxBytesToRead == null && ptr >= 1024 && ptr < 14933906;
   if (useCache) {
     var rtn = UTF8ToString_cache[ptr];
     if (rtn != null) {
@@ -1595,7 +1595,7 @@ var AsciiToString_cache = {};
 var AsciiToString = ptr => {
   ptr >>>= 0;
   var origPtr = ptr;
-  var useCache = ptr >= 1024 && ptr < 14933330;
+  var useCache = ptr >= 1024 && ptr < 14933906;
   if (useCache) {
     var rtn = AsciiToString_cache[origPtr];
     if (rtn != null) {
@@ -12237,10 +12237,10 @@ Module["FS_createDataFile"] = FS_createDataFile;
 var proxiedFunctionTable = [ exitOnMainThread, _proc_exit, pthreadCreateProxied, _emscripten_exit_fullscreen, getCanvasSizeMainThread, setCanvasElementSizeMainThread, _emscripten_exit_pointerlock, _emscripten_get_battery_status, _emscripten_get_device_pixel_ratio, _emscripten_get_element_css_size, _emscripten_get_fullscreen_status, _emscripten_get_gamepad_status, _emscripten_get_num_gamepads, _emscripten_get_pointerlock_status, _emscripten_get_preloaded_image_data, _emscripten_get_screen_size, _emscripten_lock_orientation, _emscripten_request_fullscreen_strategy, _emscripten_request_pointerlock, _emscripten_sample_gamepad_data, _emscripten_set_beforeunload_callback_on_thread, _emscripten_set_blur_callback_on_thread, _emscripten_set_devicemotion_callback_on_thread, _emscripten_set_element_css_size, _emscripten_set_focus_callback_on_thread, _emscripten_set_fullscreenchange_callback_on_thread, _emscripten_set_gamepadconnected_callback_on_thread, _emscripten_set_gamepaddisconnected_callback_on_thread, _emscripten_set_keydown_callback_on_thread, _emscripten_set_keypress_callback_on_thread, _emscripten_set_keyup_callback_on_thread, _emscripten_set_orientationchange_callback_on_thread, _emscripten_set_pointerlockchange_callback_on_thread, _emscripten_set_resize_callback_on_thread, _emscripten_set_visibilitychange_callback_on_thread, _emscripten_set_wheel_callback_on_thread, _emscripten_set_window_title, _emscripten_unlock_orientation, _environ_get, _environ_sizes_get, _getaddrinfo, _getnameinfo ];
 
 var ASM_CONSTS = {
-  22790060: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
-  22790137: () => Module["limeOPFS"] ? 1 : 0,
-  22790176: () => Module["limeIDB"] ? 1 : 0,
-  22790214: ($0, $1, $2, $3) => {
+  22790636: () => stringToNewUTF8((Module["limePersistPaths"] || []).join("\n")),
+  22790713: () => Module["limeOPFS"] ? 1 : 0,
+  22790752: () => Module["limeIDB"] ? 1 : 0,
+  22790790: ($0, $1, $2, $3) => {
     var w = $0;
     var h = $1;
     var pixels = $2;
@@ -12271,7 +12271,7 @@ var ASM_CONSTS = {
     SDL3.ctx.putImageData(SDL3.image, 0, 0);
     return true;
   },
-  22790963: () => {
+  22791539: () => {
     var SDL3 = Module["SDL3"];
     SDL3["mouse_x"] = 0;
     SDL3["mouse_y"] = 0;
@@ -12297,7 +12297,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  22791651: ($0, $1, $2, $3, $4) => {
+  22792227: ($0, $1, $2, $3, $4) => {
     var w = $0;
     var h = $1;
     var hot_x = $2;
@@ -12318,20 +12318,20 @@ var ASM_CONSTS = {
     stringToUTF8(url, urlBuf, url.length + 1);
     return urlBuf;
   },
-  22792309: $0 => {
+  22792885: $0 => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = UTF8ToString($0);
     }
   },
-  22792392: () => {
+  22792968: () => {
     if (Module["canvas"]) {
       Module["canvas"].style["cursor"] = "none";
     }
   },
-  22792461: () => Module["SDL3"]["mouse_x"],
-  22792499: () => Module["SDL3"]["mouse_y"],
-  22792537: $0 => Module["SDL3"]["mouse_buttons"][$0],
-  22792585: $0 => {
+  22793037: () => Module["SDL3"]["mouse_x"],
+  22793075: () => Module["SDL3"]["mouse_y"],
+  22793113: $0 => Module["SDL3"]["mouse_buttons"][$0],
+  22793161: $0 => {
     var data = $0;
     if (document.sdlEventHandlerLockKeysCheck) {
       document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
@@ -12343,10 +12343,10 @@ var ASM_CONSTS = {
     };
     document.addEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  22793139: () => {
+  22793715: () => {
     document.removeEventListener("keydown", document.sdlEventHandlerLockKeysCheck);
   },
-  22793223: $0 => {
+  22793799: $0 => {
     var target = document;
     if (target) {
       target.sdlEventHandlerMouseButtonUpGlobal = function(event) {
@@ -12360,7 +12360,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
     }
   },
-  22793584: $0 => {
+  22794160: $0 => {
     var SDL3 = Module["SDL3"];
     if (SDL3.makePointerEventCStruct === undefined) {
       SDL3.makePointerEventCStruct = function(left, top, event) {
@@ -12398,7 +12398,7 @@ var ASM_CONSTS = {
       };
     }
   },
-  22794576: $0 => {
+  22795152: $0 => {
     var id = UTF8ToString($0);
     try {
       var canvas = document.querySelector(id);
@@ -12408,15 +12408,15 @@ var ASM_CONSTS = {
     } catch (e) {}
     return false;
   },
-  22794742: () => document.hasFocus(),
-  22794774: () => {
+  22795318: () => document.hasFocus(),
+  22795350: () => {
     if (!screen?.orientation?.unlock) {
       return 0;
     }
     screen.orientation.unlock();
     return 1;
   },
-  22794865: $0 => {
+  22795441: $0 => {
     if (!screen?.orientation?.lock) {
       return 0;
     }
@@ -12453,22 +12453,22 @@ var ASM_CONSTS = {
     screen.orientation.lock(orientation);
     return 1;
   },
-  22795357: () => {
+  22795933: () => {
     var target = document;
     if (target) {
       target.removeEventListener("pointerup", target.sdlEventHandlerMouseButtonUpGlobal);
       target.sdlEventHandlerMouseButtonUpGlobal = undefined;
     }
   },
-  22795539: () => document.body.clientWidth,
-  22795577: () => document.body.clientHeight,
-  22795616: () => window.innerWidth,
-  22795646: () => window.innerHeight,
-  22795677: () => window.outerWidth,
-  22795707: () => window.outerHeight,
-  22795738: () => window.pageXOffset,
-  22795769: () => window.pageYOffset,
-  22795800: ($0, $1) => {
+  22796115: () => document.body.clientWidth,
+  22796153: () => document.body.clientHeight,
+  22796192: () => window.innerWidth,
+  22796222: () => window.innerHeight,
+  22796253: () => window.outerWidth,
+  22796283: () => window.outerHeight,
+  22796314: () => window.pageXOffset,
+  22796345: () => window.pageYOffset,
+  22796376: ($0, $1) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12506,7 +12506,7 @@ var ASM_CONSTS = {
       target.addEventListener("pointerup", target.sdlEventHandlerPointerGeneric);
     }
   },
-  22797188: ($0, $1, $2) => {
+  22797764: ($0, $1, $2) => {
     var target = document.querySelector(UTF8ToString($1));
     if (target) {
       var data = $0;
@@ -12589,7 +12589,7 @@ var ASM_CONSTS = {
       target.addEventListener("dragleave", SDL3.eventHandlerDropDragend);
     }
   },
-  22799553: $0 => {
+  22800129: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       var SDL3 = Module["SDL3"];
@@ -12619,7 +12619,7 @@ var ASM_CONSTS = {
       SDL3.eventHandlerDropDragend = undefined;
     }
   },
-  22800445: $0 => {
+  22801021: $0 => {
     var target = document.querySelector(UTF8ToString($0));
     if (target) {
       target.removeEventListener("pointerenter", target.sdlEventHandlerPointerEnter);
@@ -12634,7 +12634,7 @@ var ASM_CONSTS = {
       target.sdlEventHandlerPointerGeneric = undefined;
     }
   },
-  22801179: () => {
+  22801755: () => {
     if (!window.matchMedia) {
       return -1;
     }
@@ -12646,7 +12646,7 @@ var ASM_CONSTS = {
     }
     return -1;
   },
-  22801388: () => {
+  22801964: () => {
     if (typeof (Module["SDL3"]) !== "undefined") {
       var SDL3 = Module["SDL3"];
       SDL3.themeChangedMatchMedia.removeEventListener("change", SDL3.eventHandlerThemeChanged);
@@ -12654,9 +12654,9 @@ var ASM_CONSTS = {
       SDL3.eventHandlerThemeChanged = undefined;
     }
   },
-  22801641: () => window.innerWidth,
-  22801671: () => window.innerHeight,
-  22801702: $0 => {
+  22802217: () => window.innerWidth,
+  22802247: () => window.innerHeight,
+  22802278: $0 => {
     var state = Module["SDL3_screenWakeLock"];
     if (!$0) {
       if (state) {
@@ -12691,12 +12691,12 @@ var ASM_CONSTS = {
     document.addEventListener("visibilitychange", state.update);
     state.update();
   },
-  22802636: $0 => {
+  22803212: $0 => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {
       _requestFullscreenThroughSDL($0);
     };
   },
-  22802745: ($0, $1, $2, $3) => {
+  22803321: ($0, $1, $2, $3) => {
     var ptr = Number($0);
     var len = Number($1);
     var pngData = (growMemViews(), HEAPU8).buffer instanceof ArrayBuffer ? (growMemViews(), 
@@ -12712,7 +12712,7 @@ var ASM_CONSTS = {
     link.sizes = Number($2) + "x" + Number($3);
     document.head.appendChild(link);
   },
-  22803177: () => {
+  22803753: () => {
     var links = document.querySelectorAll("link[rel~='icon']");
     links.forEach(link => {
       if (!link) {
@@ -12724,12 +12724,12 @@ var ASM_CONSTS = {
       link.parentNode.removeChild(link);
     });
   },
-  22803413: () => {
+  22803989: () => {
     Module["requestFullscreen"] = function(lockPointer, resizeCanvas) {};
   },
-  22803487: () => window.innerWidth,
-  22803517: () => window.innerHeight,
-  22803548: $0 => {
+  22804063: () => window.innerWidth,
+  22804093: () => window.innerHeight,
+  22804124: $0 => {
     var canvas = document.querySelector(UTF8ToString($0));
     canvas.SDL3_original_position = canvas.style.position;
     canvas.SDL3_original_top = canvas.style.top;
@@ -12750,7 +12750,7 @@ var ASM_CONSTS = {
     canvas.style.top = "0";
     canvas.style.left = "0";
   },
-  22804246: () => {
+  22804822: () => {
     var div = document.getElementById("SDL3_fill_document_background_elements");
     if (div) {
       if (div.SDL3_canvas_nextsib) {
@@ -12767,7 +12767,7 @@ var ASM_CONSTS = {
       div.remove();
     }
   },
-  22804805: () => {
+  22805381: () => {
     if (window.matchMedia) {
       var SDL3 = Module["SDL3"];
       SDL3.eventHandlerThemeChanged = function(event) {
@@ -12777,7 +12777,7 @@ var ASM_CONSTS = {
       SDL3.themeChangedMatchMedia.addEventListener("change", SDL3.eventHandlerThemeChanged);
     }
   },
-  22805127: ($0, $1, $2, $3, $4) => {
+  22805703: ($0, $1, $2, $3, $4) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     var background = UTF8ToString($2);
@@ -12797,7 +12797,7 @@ var ASM_CONSTS = {
     dialog.append(p);
     dialog.showModal();
   },
-  22805668: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  22806244: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var dialog_id = UTF8ToString($0);
     var text = UTF8ToString($1);
     var responseId = $2;
@@ -12838,7 +12838,7 @@ var ASM_CONSTS = {
     dialog.append(button);
     return true;
   },
-  22806677: $0 => {
+  22807253: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12846,7 +12846,7 @@ var ASM_CONSTS = {
     }
     return dialog.open;
   },
-  22806815: $0 => {
+  22807391: $0 => {
     var dialog_id = UTF8ToString($0);
     var dialog = document.getElementById(dialog_id);
     if (!dialog) {
@@ -12858,10 +12858,10 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  22806997: ($0, $1) => {
+  22807573: ($0, $1) => {
     alert(UTF8ToString($0) + "\n\n" + UTF8ToString($1));
   },
-  22807054: $0 => {
+  22807630: $0 => {
     var str = UTF8ToString($0) + "\n\n" + "Abort/Retry/Ignore/AlwaysIgnore? [ariA] :";
     var reply = window.prompt(str, "i");
     if (reply === null) {
@@ -12869,7 +12869,7 @@ var ASM_CONSTS = {
     }
     return reply.length === 1 ? reply.charCodeAt(0) : -1;
   },
-  22807269: () => {
+  22807845: () => {
     if (typeof (Module["SDL3"]) === "undefined") {
       Module["SDL3"] = {};
     }
@@ -12885,24 +12885,24 @@ var ASM_CONSTS = {
       };
     }
   },
-  22807583: ($0, $1) => {
+  22808159: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
   },
-  22807717: ($0, $1) => {
+  22808293: ($0, $1) => {
     var title = UTF8ToString($0);
     var message = UTF8ToString($1);
     alert(title ? title + "\n\n" + message : message);
   },
-  22807834: $0 => {
+  22808410: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad || !gamepad["vibrationActuator"] || !gamepad["vibrationActuator"]["effects"] || !gamepad["vibrationActuator"]["effects"]["includes"]("trigger-rumble")) {
       return false;
     }
     return true;
   },
-  22808080: $0 => {
+  22808656: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12918,7 +12918,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  22808545: $0 => {
+  22809121: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
@@ -12934,14 +12934,14 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  22809017: $0 => {
+  22809593: $0 => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       return 0;
     }
     return gamepad["id"]["toLowerCase"]()["indexOf"]("xinput") >= 0;
   },
-  22809160: () => {
+  22809736: () => {
     const os = ([ "Android", "Linux", "iPhone", "Macintosh", "Windows" ]);
     const ua = navigator["userAgent"];
     for (let i = 0; i < os.length; i++) {
@@ -12951,7 +12951,7 @@ var ASM_CONSTS = {
     }
     return 0;
   },
-  22809370: ($0, $1, $2) => {
+  22809946: ($0, $1, $2) => {
     let gamepad = navigator["getGamepads"]()[$0];
     if (!gamepad) {
       stringToUTF8("\0", $1, $2);
@@ -12973,8 +12973,8 @@ var ASM_CONSTS = {
     }
     stringToUTF8(output.trim(), $1, $2);
   },
-  22810048: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
-  22810108: $0 => {
+  22810624: ($0, $1) => globalThis.limeControllerLEDs.supported($0, $1),
+  22810684: $0 => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -12983,7 +12983,7 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  22810483: () => {
+  22811059: () => {
     (function() {
       if (globalThis.limeControllerLEDs) return;
       const entries = new Map;
@@ -13137,7 +13137,7 @@ var ASM_CONSTS = {
       });
     })();
   },
-  22815066: ($0, $1, $2, $3, $4) => {
+  22815642: ($0, $1, $2, $3, $4) => {
     try {
       const pad = typeof navigator.getGamepads === "function" ? navigator.getGamepads()[$0] : null;
       if (!pad || !pad.connected) return false;
@@ -13162,24 +13162,24 @@ var ASM_CONSTS = {
       return false;
     }
   },
-  22815848: ($0, $1, $2, $3, $4, $5) => {
+  22816424: ($0, $1, $2, $3, $4, $5) => {
     try {
       return globalThis.limeControllerLEDs.set($0, $1, $2, $3, $4, $5);
     } catch (e) {
       return false;
     }
   },
-  22815954: $0 => {
+  22816530: $0 => {
     if (globalThis.limeControllerLEDs) globalThis.limeControllerLEDs.remove($0);
   },
-  22816035: () => {
+  22816611: () => {
     debugger;
   },
-  22816049: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
-  22816106: $0 => {
+  22816625: () => Module["preinitializedWebGPUDevice"] ? 1 : 0,
+  22816682: $0 => {
     window.open(UTF8ToString($0), "_blank");
   },
-  22816146: ($0, $1) => {
+  22816722: ($0, $1) => {
     var buf = $0;
     var buflen = $1;
     var list = undefined;
@@ -13213,7 +13213,7 @@ var ASM_CONSTS = {
       setValue(buf + i, str.charCodeAt(i), "i8");
     }
   },
-  22816854: ($0, $1, $2, $3, $4, $5, $6, $7) => {
+  22817430: ($0, $1, $2, $3, $4, $5, $6, $7) => {
     var SDL3 = Module["SDL3"];
     var callback = $0;
     var userdata = $1;
@@ -13540,7 +13540,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  22825658: $0 => {
+  22826234: $0 => {
     var probe = document.createElement("div");
     var side = $0 == 0 ? "left" : $0 == 1 ? "top" : $0 == 2 ? "right" : "bottom";
     probe.style.cssText = "position: fixed; visibility: hidden; width: env(safe-area-inset-" + side + ")";
@@ -13549,7 +13549,7 @@ var ASM_CONSTS = {
     probe.remove();
     return size / ($0 % 2 ? window.innerHeight : window.innerWidth) || 0;
   },
-  22826065: ($0, $1, $2, $3, $4, $5) => {
+  22826641: ($0, $1, $2, $3, $4, $5) => {
     if (typeof window === "undefined" || (window.AudioContext || window.webkitAudioContext) === undefined) {
       return 0;
     }
@@ -13624,7 +13624,7 @@ var ASM_CONSTS = {
     window.miniaudio.referenceCount += 1;
     return 1;
   },
-  22828345: () => {
+  22828921: () => {
     if (typeof (window.miniaudio) !== "undefined") {
       window.miniaudio.referenceCount -= 1;
       if (window.miniaudio.referenceCount === 0) {
@@ -13635,7 +13635,7 @@ var ASM_CONSTS = {
       }
     }
   },
-  22828649: () => {
+  22829225: () => {
     try {
       var temp = new (window.AudioContext || window.webkitAudioContext);
       var sampleRate = temp.sampleRate;
@@ -13645,27 +13645,27 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  22828820: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
-  22828924: $0 => {
+  22829396: () => (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined),
+  22829500: $0 => {
     try {
       return _ma_webaudio_create_audio_context_emscripten($0);
     } catch (error) {
       return 0;
     }
   },
-  22829021: $0 => emscriptenGetAudioObject($0).sampleRate,
-  22829073: ($0, $1) => window.miniaudio.track_device({
+  22829597: $0 => emscriptenGetAudioObject($0).sampleRate,
+  22829649: ($0, $1) => window.miniaudio.track_device({
     webaudio: emscriptenGetAudioObject($0),
     state: 1,
     pDevice: $1
   }),
-  22829182: $0 => {
+  22829758: $0 => {
     var audioContext = emscriptenGetAudioObject($0);
     Promise.resolve().then(function() {
       return audioContext.close();
     }).catch(function() {});
   },
-  22829325: ($0, $1, $2, $3) => {
+  22829901: ($0, $1, $2, $3) => {
     try {
       _ma_webaudio_create_worklet_processor_emscripten($0, $1, $2, $3);
       return 1;
@@ -13673,14 +13673,14 @@ var ASM_CONSTS = {
       return 0;
     }
   },
-  22829441: ($0, $1, $2, $3, $4) => {
+  22830017: ($0, $1, $2, $3, $4) => {
     try {
       return _ma_webaudio_create_worklet_node_emscripten($0, $1, $2, $3, $4);
     } catch (error) {
       return 0;
     }
   },
-  22829553: ($0, $1, $2, $3, $4) => {
+  22830129: ($0, $1, $2, $3, $4) => {
     var getMediaResult = 0;
     var device = window.miniaudio.get_device_by_index($3);
     var audioWorklet = emscriptenGetAudioObject($0);
@@ -13746,7 +13746,7 @@ var ASM_CONSTS = {
     }
     return getMediaResult;
   },
-  22831401: ($0, $1) => {
+  22831977: ($0, $1) => {
     var audioWorklet = emscriptenGetAudioObject($0);
     var audioContext = emscriptenGetAudioObject($1);
     try {
@@ -13756,7 +13756,7 @@ var ASM_CONSTS = {
       return -1;
     }
   },
-  22831598: $0 => {
+  22832174: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.closed = true;
     device.pDevice = undefined;
@@ -13776,36 +13776,36 @@ var ASM_CONSTS = {
       device.stream = undefined;
     }
   },
-  22832090: $0 => {
+  22832666: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.close().catch(function() {});
     device.webaudio = undefined;
   },
-  22832224: $0 => {
+  22832800: $0 => {
     window.miniaudio.untrack_device_by_index($0);
   },
-  22832274: $0 => {
+  22832850: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.resume();
     device.state = window.miniaudio.device_status.started;
   },
-  22832414: $0 => {
+  22832990: $0 => {
     var device = window.miniaudio.get_device_by_index($0);
     device.webaudio.suspend();
     device.state = window.miniaudio.device_status.stopped;
   },
-  22832555: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
-  22832643: $0 => {
+  22833131: () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
+  22833219: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(JSON.parse(UTF8ToString($0)));
     } catch (e) {}
   },
-  22832835: $0 => {
+  22833411: $0 => {
     try {
       if (typeof navigator.vibrate === "function" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate($0);
     } catch (e) {}
   },
-  22833001: $0 => {
+  22833577: $0 => {
     const page = "shadowcode/?mod=" + encodeURIComponent(UTF8ToString($0));
     fetch("shadowcode/ShadowCode.js", {
       method: "HEAD"
@@ -13813,14 +13813,14 @@ var ASM_CONSTS = {
       if (!found.ok) alert("This website has no Shadow Code to edit the code of mods with."); else if (!window.open(page, "_blank")) alert("The browser blocked Shadow Code, allow pop-ups for this website.");
     });
   },
-  22833353: ($0, $1) => {
+  22833929: ($0, $1) => {
     Module["shadowCode"] = Module["shadowCode"] || new BroadcastChannel("shadow-code-game");
     Module["shadowCode"].postMessage({
       mod: UTF8ToString($0),
       text: UTF8ToString($1)
     });
   },
-  22833529: () => {
+  22834105: () => {
     Module["limeOwnsF11"] = true;
   }
 };
